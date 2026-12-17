@@ -1,3 +1,4 @@
+import DimensoesTerreno, { camposTerreno } from './DimensoesTerreno';
 import { useEffect, useRef, useState } from 'react';
 import Selecao from '../components/Selecao';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -190,10 +191,10 @@ function Field({ def, value, onChange, options }) {
   </div>;
 }
 
-export default function ImovelWizard() {
+export default function ImovelWizard({ terrenoInicial = false }) {
   const { id } = useParams();
   const nav = useNavigate();
-  const [form, setForm] = useState({ tipo: 'locacao', status: 'disponivel', categoria: 'loja', uf: 'RJ', proprietarioId: '', operadorId: '', parceiroId: '', areas: [{ nome: '', area: '' }] });
+  const [form, setForm] = useState({ tipo: 'locacao', status: 'disponivel', categoria: terrenoInicial ? 'terreno' : 'loja', uf: 'RJ', proprietarioId: '', operadorId: '', parceiroId: '', areas: [{ nome: '', area: '' }] });
   const [ablAuto, setAblAuto] = useState(true);
   const [options, setOptions] = useState({ proprietarios: [], operadores: [], parceiros: [] });
   // Fotos: tudo é aplicado ao salvar (cancelar o formulário descarta as mudanças)
@@ -262,15 +263,18 @@ export default function ImovelWizard() {
     setPendentes(list => list.filter(p => { if (p.key === key) URL.revokeObjectURL(p.src); return p.key !== key; }));
   };
 
+  const terreno = form.categoria === 'terreno';
   const steps = [
     ...STEPS.map(step => ({
       ...step,
+      ...(terreno && step.id === 'dimensoes' ? { description: 'Medidas do lote e recuos.' } : {}),
       content: <div className="wz-grid">
-        {step.id === 'dimensoes' && <Dimensoes form={form} setForm={setForm} ablAuto={ablAuto} setAblAuto={setAblAuto} />}
+        {step.id === 'dimensoes' && terreno && <DimensoesTerreno form={form} setForm={setForm} />}
+        {step.id === 'dimensoes' && !terreno && <Dimensoes form={form} setForm={setForm} ablAuto={ablAuto} setAblAuto={setAblAuto} />}
         {step.id === 'vinculos' && <VinculoPessoa papel="proprietario" value={form.proprietarioId} lista={options.proprietarios} onCriado={criado('proprietario')} onChange={v => setForm(f => ({ ...f, proprietarioId: v }))} />}
         {step.id === 'vinculos' && <VinculoPessoa papel="operador" value={form.operadorId} lista={options.operadores} onCriado={criado('operador')} onChange={v => setForm(f => ({ ...f, operadorId: v }))} />}
         {step.id === 'vinculos' && <VinculoParceiro value={form.parceiroId} lista={options.parceiros} onCriado={p => setOptions(o => ({ ...o, parceiros: [...o.parceiros, p] }))} onChange={v => setForm(f => ({ ...f, parceiroId: v }))} />}
-        {step.fields.map(def => (
+        {step.fields.filter(def => !(terreno && ['areaUtil', 'peDireito'].includes(def.k)) && !(terrenoInicial && !id && def.k === 'categoria')).map(def => (
           <Field key={def.k} def={def} value={form[def.k]} options={options}
             onChange={v => setForm(f => ({ ...f, [def.k]: v }))} />
         ))}
@@ -300,13 +304,13 @@ export default function ImovelWizard() {
         hint="JPEG, PNG ou WebP até 15 MB. As fotos são enviadas quando você salvar o cadastro." /> },
     { id: 'revisao', title: 'Revisão', subtitle: 'Conferir e salvar', heading: 'Revisar cadastro', description: 'Confira os dados antes de salvar o imóvel.',
       content: ({ goToStep }) => <WizardReview
-        title={form.codigo ? `Imóvel ${form.codigo}` : 'Novo imóvel'}
+        title={terreno ? (form.codigo ? `Terreno ${form.codigo}` : 'Novo terreno') : form.codigo ? `Imóvel ${form.codigo}` : 'Novo imóvel'}
         description="Após salvar, você poderá adicionar documentos e gerar a apresentação pública."
         onEdit={goToStep}
         sections={[
           { title: 'Identificação', items: [['Código', form.codigo], ['Título', form.titulo], ['Tipo', TIPOS_IMOVEL[form.tipo]], ['Categoria', CATEGORIAS[form.categoria] || form.categoria], ['Status', STATUS[form.status] || form.status]] },
           { title: 'Endereço', items: [['Logradouro', [form.endereco, form.numero].filter(Boolean).join(', ')], ['Bairro', form.bairro], ['Cidade/UF', [form.cidade, form.uf].filter(Boolean).join(' / ')], ['CEP', form.cep], ['Coordenadas', coord ? `${coord.lat}, ${coord.lon}` : '']] },
-          { title: 'Dimensões', items: [['ABL', form.areaTotal && `${fmtNum(form.areaTotal)} m²`], ['Área útil', form.areaUtil && `${fmtNum(form.areaUtil)} m²`], ['Áreas', form.areas.filter(a => a.nome.trim() && a.area !== '').map(a => `${a.nome.trim()}: ${fmtNum(a.area)} m²`).join(' · ')], ['Pé direito', form.peDireito && `${fmtNum(form.peDireito)} mts`], ['Frente', form.frenteImovel && `${fmtNum(form.frenteImovel)} mts`], ['Vagas', form.vagas], ['Acessibilidade', form.acessibilidade], ['Infraestrutura', form.infraestrutura], ['Restrições', form.restricoesUso]] },
+          { title: 'Dimensões', items: terreno ? Object.entries(camposTerreno).map(([k, [nome]]) => [nome, form[k] === '' ? '—' : fmtNum(form[k])]) : [['ABL', form.areaTotal && `${fmtNum(form.areaTotal)} m²`], ['Área útil', form.areaUtil && `${fmtNum(form.areaUtil)} m²`], ['Áreas', form.areas.filter(a => a.nome.trim() && a.area !== '').map(a => `${a.nome.trim()}: ${fmtNum(a.area)} m²`).join(' · ')], ['Pé direito', form.peDireito && `${fmtNum(form.peDireito)} mts`], ['Frente', form.frenteImovel && `${fmtNum(form.frenteImovel)} mts`], ['Vagas', form.vagas], ['Acessibilidade', form.acessibilidade], ['Infraestrutura', form.infraestrutura], ['Restrições', form.restricoesUso]] },
           { title: 'Termos', items: [['CDU', form.cdu && `R$ ${fmtNum(form.cdu)}`], ['Aluguel', form.aluguel && `R$ ${fmtNum(form.aluguel)}`], ['IPTU', form.iptu && `R$ ${fmtNum(form.iptu)}`], ['Condomínio', form.condominio && `R$ ${fmtNum(form.condominio)}`], ['Carência (meses)', form.carenciaMeses], ['Preço de venda', form.precoVenda && `R$ ${fmtNum(form.precoVenda)}`], ['Contrato', form.periodoContrato]] },
           { title: 'Vínculos', items: [['Proprietário', propNome], ['Operador do ponto', operNome], ['Executivo comercial', parcNome], ['Descrição', form.descricao], ['Observações na apresentação', form.observacoes]] },
           { title: 'Fotos', items: [['Fotos', itensFoto.length ? `${itensFoto.length} ${itensFoto.length === 1 ? 'foto' : 'fotos'}${pendentes.length ? ` (${pendentes.length} a enviar)` : ''}` : '']] },
@@ -331,6 +335,7 @@ export default function ImovelWizard() {
       const ponto = lerCoordenadas(form.coordenadas);
       const payload = {
         ...form,
+        ...(terreno ? { areaUtil: null, areas: [], peDireito: null } : {}),
         latitude: ponto ? ponto.lat : null,
         longitude: ponto ? ponto.lon : null,
         proprietarioId: form.proprietarioId === '' ? null : form.proprietarioId,
@@ -344,7 +349,7 @@ export default function ImovelWizard() {
       savedId.current = saved.id;
       const originais = id ? (await api(`/imoveis/${saved.id}`)).fotos : [];
       await salvarFotos(saved.id, originais);
-      nav(`/imoveis/${saved.id}`, { replace: true });
+      nav(`/${terreno ? 'terrenos' : 'imoveis'}/${saved.id}`, { replace: true });
       // Clientes que combinam com o imóvel: o aviso não atrasa nem impede o salvamento; a lista fica no detalhe
       api(`/imoveis/${saved.id}/clientes-compativeis`)
         .then(r => { const texto = avisoClientes(r); if (texto) avisar(texto, { duracao: 9000 }); })
@@ -354,9 +359,9 @@ export default function ImovelWizard() {
 
   return <FormWizard
     icon={Buildings}
-    title={id ? 'Editar imóvel' : 'Novo imóvel'}
+    title={terreno ? (id ? 'Editar terreno' : 'Novo terreno') : id ? 'Editar imóvel' : 'Novo imóvel'}
     subtitle={id ? `Atualizando ${form.codigo || 'cadastro'}` : 'Cadastro de ponto comercial'}
     steps={steps} onClose={close} onSubmit={submit}
-    finishLabel={id ? 'Salvar alterações' : 'Cadastrar imóvel'}
+    finishLabel={id ? 'Salvar alterações' : terreno ? 'Cadastrar terreno' : 'Cadastrar imóvel'}
     loading={loading} submitting={saving} error={err} />;
 }

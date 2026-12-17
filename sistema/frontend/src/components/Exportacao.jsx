@@ -40,7 +40,8 @@ async function exportar(formato, titulo, fonte) {
     valores.forEach(linha => planilha.addRow(linha.map(v => typeof v === 'number' && Number.isFinite(v) ? v : texto(v))));
     planilha.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
     planilha.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF153C34' } };
-    planilha.columns.forEach((c, idx) => { c.width = Math.min(45, Math.max(14, colunas[idx].titulo.length + 4)); });
+    planilha.columns.forEach((c, idx) => { c.width = Math.min(52, valores.reduce((largura, linha) => Math.max(largura, texto(linha[idx]).length + 2), Math.max(14, colunas[idx].titulo.length + 4)));
+      c.alignment = { wrapText: true, vertical: 'top' }; });
     planilha.views = [{ state: 'frozen', ySplit: 1 }];
     const bytes = await wb.xlsx.writeBuffer();
     baixar(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${nomeArquivo}.xlsx`); return;

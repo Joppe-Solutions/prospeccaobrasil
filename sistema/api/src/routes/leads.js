@@ -8,7 +8,7 @@ const LEAD_FIELDS = [
   'responsavelId', 'proximaAcao', 'proximaAcaoEm',
 ];
 const LEAD_STATUS = new Set(['novo', 'em_contato', 'qualificado', 'convertido', 'perdido']);
-const LEAD_ORIGENS = new Set(['site', 'anuncio', 'indicacao', 'outro']);
+const LEAD_ORIGENS = new Set(['site', 'anuncio', 'indicacao', 'ia', 'outro']);
 const ATIVIDADE_TIPOS = new Set(['nota', 'ligacao', 'whatsapp', 'email', 'visita', 'status']);
 
 // Data civil estrita AAAA-MM-DD → meio-dia UTC (sem deslocamento de fuso)

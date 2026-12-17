@@ -13,7 +13,7 @@ import './collections.css';
 const ETAPAS = { apresentado: 'Apresentado', visita: 'Visita', proposta: 'Proposta', negociacao: 'Negociação', fechado: 'Fechado', perdido: 'Perdido' };
 const MODALIDADES = { expansao_redes: 'Expansão de redes', locacao_direta: 'Locação direta', passagem_ponto: 'Passagem de ponto comercial', venda_ativo: 'Ativos à venda' };
 const PROPOSTA = { sem_proposta: 'Sem proposta', em_elaboracao: 'Em elaboração', enviada: 'Enviada', em_analise: 'Em análise pelo cliente', contraproposta: 'Contraproposta', aceita: 'Aceita', recusada: 'Recusada' };
-const PROPOSTA_FIELDS = { propostaStatus: 'sem_proposta', propostaValor: '', propostaEnviadaEm: '', propostaRetornoEm: '', propostaObservacao: '' };
+const PROPOSTA_FIELDS = { propostaStatus: 'sem_proposta', propostaValor: '', propostaAluguel: '', propostaCdu: '', propostaMetodo: '', propostaEnviadaEm: '', propostaRetornoEm: '', propostaObservacao: '' };
 const fmtData = v => v ? new Date(`${v}T12:00:00`).toLocaleDateString('pt-BR') : '';
 const EMPTY = { ...PROPOSTA_FIELDS, finalidade: '', proximaAcao: '', proximaAcaoEm: '', imovelId: '', empresaId: '', etapa: 'apresentado', modalidade: '', observacao: '' };
 
@@ -83,7 +83,7 @@ export default function Oportunidades() {
     { accessorKey: 'modalidade', header: 'Modalidade', exportValue: o => MODALIDADES[o.modalidade] || 'Não definida', cell: ({ getValue }) => MODALIDADES[getValue()] || 'Não definida' },
     { id: 'proposta', header: 'Proposta', accessorFn: o => PROPOSTA[o.propostaStatus] || 'Sem proposta', cell: ({ row: { original: o } }) => {
       const st = o.propostaStatus || 'sem_proposta';
-      const linha = [o.propostaEnviadaEm && `enviada ${fmtData(o.propostaEnviadaEm)}`, o.propostaValor != null && fmtMoney(o.propostaValor), o.propostaRetornoEm && `retorno ${fmtData(o.propostaRetornoEm)}`].filter(Boolean).join(' · ');
+      const linha = [o.propostaMetodo, o.propostaAluguel != null && `Aluguel ${fmtMoney(o.propostaAluguel)}`, o.propostaCdu != null && `CDU ${fmtMoney(o.propostaCdu)}`, o.propostaEnviadaEm && `enviada ${fmtData(o.propostaEnviadaEm)}`, o.propostaValor != null && fmtMoney(o.propostaValor), o.propostaRetornoEm && `retorno ${fmtData(o.propostaRetornoEm)}`].filter(Boolean).join(' · ');
       return <span className="collection-cell-stack"><span className={`proposta-badge proposta-${st}`}>{PROPOSTA[st]}</span>{linha && <small title={o.propostaObservacao || ''}>{linha}</small>}</span>;
     } },
     { accessorKey: 'proximaAcao', header: 'Próxima ação', cell: ({ row }) => <span className="collection-cell-stack"><span>{row.original.proximaAcao || '—'}</span><small>{row.original.proximaAcaoEm}</small></span> },
@@ -117,6 +117,8 @@ export default function Oportunidades() {
         <div className="field"><label htmlFor="op-etapa">Etapa da negociação</label><Selecao id="op-etapa" value={form.etapa} onChange={e => setForm({ ...form, etapa: e.target.value })}>{Object.entries(ETAPAS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Selecao></div>
         <fieldset className="proposta-fieldset"><legend>Proposta</legend>
           <div className="field"><label htmlFor="op-prop-status">Situação da proposta</label><Selecao id="op-prop-status" value={form.propostaStatus} onChange={e => setForm({ ...form, propostaStatus: e.target.value })}>{Object.entries(PROPOSTA).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Selecao><small className="muted">Ao marcar como enviada, a data de envio é preenchida e a etapa passa para Proposta.</small></div>
+          <div className="field"><label htmlFor="op-metodo">Método da proposta</label><Selecao id="op-metodo" value={form.propostaMetodo} onChange={e => setForm({ ...form, propostaMetodo: e.target.value })}><option value="">Selecione</option>{['Telefone', 'WhatsApp', 'Email', 'Reunião Presencial', 'Reunião Online'].map(m => <option key={m}>{m}</option>)}</Selecao></div>
+          {Object.entries({ propostaAluguel: 'Valor do Aluguel', propostaCdu: 'Valor do CDU' }).map(([k, label]) => <div className="field" key={k}><label htmlFor={k}>{label} (R$)</label><DinheiroInput id={k} value={form[k]} onChange={v => setForm(f => ({ ...f, [k]: v }))} /></div>)}
           <div className="field"><label htmlFor="op-prop-valor">Valor proposto (R$)</label><DinheiroInput id="op-prop-valor" value={form.propostaValor ?? ''} onChange={v => setForm(f => ({ ...f, propostaValor: v }))} /></div>
           <div className="field"><label htmlFor="op-prop-enviada">Enviada em</label><input id="op-prop-enviada" type="date" value={form.propostaEnviadaEm || ''} onChange={e => setForm({ ...form, propostaEnviadaEm: e.target.value })} /></div>
           <div className="field"><label htmlFor="op-prop-retorno">Retorno previsto</label><input id="op-prop-retorno" type="date" value={form.propostaRetornoEm || ''} onChange={e => setForm({ ...form, propostaRetornoEm: e.target.value })} /></div>

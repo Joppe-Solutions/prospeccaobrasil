@@ -1,3 +1,4 @@
+import Negocios from './Negocios';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Selecao from '../components/Selecao';
 import { Link } from 'react-router-dom';
@@ -20,6 +21,11 @@ const fmtData = (v) => v ? String(v).slice(0, 10).split('-').reverse().join('/')
 const isVencido = (l) => l.status === 'previsto' && l.vencimento && String(l.vencimento).slice(0, 10) < new Date().toISOString().slice(0, 10);
 
 export default function Financeiro() {
+  const [avulsos, setAvulsos] = useState(false);
+  return avulsos ? <Avulsos voltar={() => setAvulsos(false)} /> : <Negocios abrirHistorico={() => setAvulsos(true)} />;
+}
+
+function Avulsos({ voltar }) {
   const [data, setData] = useState({ total: 0, qtd: 0, porImovel: [], despesas: [] });
   const [resumo, setResumo] = useState(null);
   const [lancamentos, setLancamentos] = useState([]);
@@ -206,17 +212,18 @@ export default function Financeiro() {
   const count = v => (loading || error ? '—' : v);
 
   return <div className="collection-page">
-    <PageHeader
-      eyebrow="Controle financeiro"
-      title="Financeiro"
-      description="Receitas, despesas, vencimentos e resultado por negócio."
-      actions={<div style={{ display: 'flex', gap: 10 }}>
-        <button className="btn btn-ghost" onClick={() => openCreate('despesa')}><Plus size={18} weight="bold" />
     <Confirmacao pedido={pedido && (pedido.tipo === 'excluir'
       ? { titulo: 'Excluir lançamento previsto?', texto: `"${pedido.l.descricao}" será apagado. Esta ação não pode ser desfeita.`, rotulo: 'Excluir', perigo: true }
       : { titulo: 'Estornar lançamento?', texto: `"${pedido.l.descricao}" fica no histórico como estornado.`, rotulo: 'Estornar', perigo: true, campo: 'Motivo (opcional)' })}
       busy={busy} erro={formError} onClose={() => { setPedido(null); setFormError(''); }}
-      onConfirm={async motivo => { const ok = pedido.tipo === 'excluir' ? await excluirLancamento(pedido.l) : await estornar(pedido.l, motivo); if (ok !== false) setPedido(null); }} /> Nova despesa</button>
+      onConfirm={async motivo => { const ok = pedido.tipo === 'excluir' ? await excluirLancamento(pedido.l) : await estornar(pedido.l, motivo); if (ok !== false) setPedido(null); }} />
+    <PageHeader
+      eyebrow="Controle financeiro"
+      title="Financeiro"
+      description="Lançamentos avulsos e despesas por imóvel, separados dos resultados por negócio."
+      actions={<div style={{ display: 'flex', gap: 10 }}>
+        <button className="btn btn-outline" onClick={voltar}>Negócios</button>
+        <button className="btn btn-ghost" onClick={() => openCreate('despesa')}><Plus size={18} weight="bold" /> Nova despesa</button>
         <button className="btn btn-gold" onClick={() => openCreate('receita')}><Plus size={18} weight="bold" /> Nova receita</button>
       </div>}
     />

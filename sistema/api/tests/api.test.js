@@ -1433,7 +1433,10 @@ test('inteligência em PDF gerado no servidor: exige sessão e sai em A4 paisage
   const analise = (await req('POST', `/api/imoveis/${im.id}/analise`, { token })).body;
   assert.equal((await fetch(`${getBase()}/inteligencia/${analise.id}/pdf`)).status, 401);
   const arquivoToken = (await req('GET', '/api/auth/token-arquivo', { token })).body.token;
-  const r = await fetch(`${getBase()}/inteligencia/${analise.id}/pdf?token=${arquivoToken}`);
+  const html = await (await fetch(`${getBase()}/inteligencia/${analise.id}?token=${arquivoToken}`)).text();
+  const href = html.match(/class="toolbar-pdf" href="([^"]+)"/)?.[1];
+  assert.equal(href, `/inteligencia/${analise.id}/pdf?token=${arquivoToken}`);
+  const r = await fetch(getBase() + href);
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('content-type'), 'application/pdf');
   assert.match(r.headers.get('content-disposition'), /Inteligencia-PB-IPDF\.pdf/);
@@ -1481,4 +1484,37 @@ test('imóvel: clientes compatíveis por bairro e área, sem quem já recebeu a 
   await req('PUT', `/api/imoveis/${imovel.id}`, { token, body: { status: 'concluido' } });
   assert.deepEqual((await req('GET', `/api/imoveis/${imovel.id}/clientes-compativeis`, { token })).body, { compativeis: 0, parciais: 0, clientes: [] });
   assert.equal((await req('GET', '/api/imoveis/999999/clientes-compativeis', { token })).status, 404);
+});
+
+test('terreno, proposta, origem IA e financeiro por negócio', async () => {
+  const post = (path, body) => req('POST', '/api/' + path, { token, body });
+  const lote = { categoria: 'terreno', endereco: 'Rua do Lote', cidade: 'Rio', medidasTerreno: JSON.stringify({ largura: 20, profundidade: 30, frontal: 5, fundos: 3, direita: 2, esquerda: 2 }) };
+  const im = (await post('imoveis', lote)).body;
+  assert.deepEqual([+im.areaTotal, +im.perimetro, +im.areaRecuo], [600,100,248]);
+  assert.equal((await post('imoveis', { ...lote, medidasTerreno: null, areaTotal: 80, areaRecuo: 90 })).status, 400);
+  const empresa = (await post('empresas', { nome: 'Rede Terrenos' })).body;
+  const vinculos = { empresaId: empresa.id, imovelId: im.id };
+  const op = await post('oportunidades', { ...vinculos, propostaAluguel: 1200, propostaCdu: 3500, propostaMetodo: 'WhatsApp' });
+  assert.deepEqual([+op.body.propostaAluguel, +op.body.propostaCdu, op.body.propostaMetodo], [1200,3500,'WhatsApp']);
+  assert.equal((await post('leads', { nome: 'Busca IA', origem: 'ia', telefone: '21999998888' })).body.origem, 'ia');
+  const path = 'financeiro/negocios';
+  const parceiro = (await post('parceiros', { nome: 'Executivo Financeiro', tipo: 'indicador' })).body;
+  const data = '2026-12-15';
+  const negocio = { ...vinculos, tipo: 'locacao', parceiroId: parceiro.id, percentual: 30, aliquota: 10, status: 'fechado', fechamento: data,
+    receitas: [{ descricao: '1ª parcela', metodo: 'alugueis', fator: 2, base: 1000, data, status: 'recebido' }],
+    despesas: [{ categoria: 'planta', pagador: 'rateio', valor: 100, status: 'pago', data }, { categoria: 'impostos', pagador: 'empresa', automatico: true, status: 'pendente', data }] };
+  const salvo = await post(path, negocio);
+  assert.equal(salvo.status, 200, JSON.stringify(salvo.body));
+  const { resultado, custo, comissao } = await import('../src/lib/negocio.mjs');
+  assert.deepEqual(resultado(salvo.body), { receita: 200000, despesas: 10000, recebido: 200000, receber: 0, pagar: 20000, impostos: 20000, lucro: 170000, empresa: 119000, executivo: 51000 });
+  assert.deepEqual(custo(salvo.body.despesas[0], salvo.body), { empresa: 7000, executivo: 3000 });
+  assert.equal(comissao({ metodo: 'percentual', base: 1050, fator: 2.5 }), 2625);
+  assert.equal(comissao({ metodo: 'fixo', base: 14.32 }), 1432);
+  const put = body => req('PUT', '/api/' + path + '/' + salvo.body.id, { token, body });
+  assert.equal((await put({ ...salvo.body, receitas: [], despesas: [] })).status, 400);
+  const editado = structuredClone(salvo.body);
+  Object.assign(editado.despesas[1], { automatico: false, valor: 125 });
+  assert.equal(resultado((await put(editado)).body).lucro, 177500);
+  assert.equal((await put(editado)).status, 409);
+  assert.equal((await post(path, { ...negocio, percentual: 110 })).status, 400);
 });

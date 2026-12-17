@@ -7,14 +7,16 @@ const MODALIDADES=new Set(['expansao_redes','locacao_direta','passagem_ponto','v
 const ETAPAS=new Set(['apresentado','visita','proposta','negociacao','fechado','perdido']);
 const include={imovel:true,empresa:true,demanda:true};
 const PROPOSTA=new Set(['sem_proposta','em_elaboracao','enviada','em_analise','contraproposta','aceita','recusada']);
-const PROPOSTA_FIELDS=['propostaStatus','propostaValor','propostaEnviadaEm','propostaRetornoEm','propostaObservacao'];
+const PROPOSTA_FIELDS=['propostaStatus','propostaValor','propostaAluguel','propostaCdu','propostaMetodo','propostaEnviadaEm','propostaRetornoEm','propostaObservacao'];
 const dataValida=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
 // Ajusta e valida os campos da proposta; a etapa acompanha a proposta enviada (e o aceite/recusa)
 function proposta(data,existing){
  for(const k of ['propostaEnviadaEm','propostaRetornoEm','propostaObservacao'])if(Object.hasOwn(data,k)&&(data[k]===''||data[k]==null))data[k]=null;
  if(Object.hasOwn(data,'propostaStatus')&&!PROPOSTA.has(data.propostaStatus))fail('Situação da proposta inválida');
  for(const k of ['propostaEnviadaEm','propostaRetornoEm'])if(data[k]&&!dataValida(data[k]))fail('Data da proposta inválida');
- if(Object.hasOwn(data,'propostaValor')){const v=data.propostaValor===''||data.propostaValor==null?null:Number(data.propostaValor);if(v!==null&&(!Number.isFinite(v)||v<0))fail('Valor da proposta inválido');data.propostaValor=v;}
+ if(data.propostaMetodo==='')data.propostaMetodo=null;
+ if(data.propostaMetodo&&!['Telefone','WhatsApp','Email','Reunião Presencial','Reunião Online'].includes(data.propostaMetodo))fail('Método da proposta inválido');
+ for(const k of ['propostaValor','propostaAluguel','propostaCdu'])if(Object.hasOwn(data,k)){const v=data[k]===''||data[k]==null?null:Number(data[k]);if(v!==null&&(!Number.isFinite(v)||v<0))fail('Valor da proposta inválido');data[k]=v;}
  const antes=existing?.propostaStatus||'sem_proposta',status=data.propostaStatus??antes;
  if(status!==antes){
   data.propostaAtualizadaEm=new Date();
@@ -30,7 +32,7 @@ module.exports=prisma=>{
  r.get('/',ah(async(req,res)=>paginate(req,res,prisma.oportunidade,{orderBy:{atualizadoEm:'desc'},include})));
  async function save(req,res,editing){
   const existing=editing?await prisma.oportunidade.findUnique({where:{id:+req.params.id}}):null;if(editing&&!existing)return res.status(404).json({error:'Relacionamento não encontrado'});
-  const body={...req.body};if(typeof body.propostaValor==='number')body.propostaValor=String(body.propostaValor);
+  const body={...req.body};for(const k of ['propostaValor','propostaAluguel','propostaCdu'])if(typeof body[k]==='number')body[k]=String(body[k]);
   const data=pick(body,[...(editing?[]:['imovelId','empresaId']),'etapa','observacao','modalidade','finalidade','proximaAcao','proximaAcaoEm','demandaId',...PROPOSTA_FIELDS]);
   for(const k of ['imovelId','empresaId','demandaId'])if(Object.hasOwn(data,k)){data[k]=data[k]===''||data[k]==null?null:Number(data[k]);if(data[k]!==null&&(!Number.isSafeInteger(data[k])||data[k]<1))fail('Vínculo inválido');}
   if(data.modalidade==='')data.modalidade=null;

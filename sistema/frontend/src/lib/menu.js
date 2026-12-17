@@ -4,6 +4,7 @@ export const MENU = [
   { tipo: 'link', rotulo: 'Financeiro', caminho: '/financeiro', icone: 'fa-dollar-sign', admin: true },
   { tipo: 'grupo', rotulo: 'Cadastros', icone: 'fa-folder-open', subitens: [
     { rotulo: 'Imóveis', caminho: '/imoveis', icone: 'fa-location-dot' },
+    { rotulo: 'Terrenos', caminho: '/terrenos', icone: 'fa-map' },
     { rotulo: 'Clientes', caminho: '/empresas', icone: 'fa-store' },
     { rotulo: 'Executivos comerciais', caminho: '/executivos-comerciais', icone: 'fa-users' },
     { rotulo: 'Leads', caminho: '/leads', icone: 'fa-bullseye' },

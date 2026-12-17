@@ -1,0 +1,30 @@
+import { medidas, calcularTerreno } from '../../../api/src/lib/terreno.mjs';
+import { DecimalInput } from '../components/NumberFields';
+
+export const camposTerreno = {
+  areaTotal: ['Área Total do Terreno (m²)', 'Largura × profundidade'],
+  perimetro: ['Perímetro (m)', '2 × (largura + profundidade)'],
+  areaRecuo: ['Área de Recuo (m²)', 'Área total − (largura − recuos laterais) × (profundidade − recuos frontal e de fundos)'],
+};
+
+export default function DimensoesTerreno({ form, setForm }) {
+  const m = form.medidasTerreno ? JSON.parse(form.medidasTerreno) : null;
+  function atualizar(next) {
+    const result = calcularTerreno(next);
+    setForm(f => ({ ...f, medidasTerreno: JSON.stringify(next), areaTotal: result.areaTotal ?? '', perimetro: result.perimetro ?? '', areaRecuo: result.areaRecuo ?? '' }));
+  }
+  return <>
+    <div className="wz-field wz-full">
+      <label><input type="checkbox" checked={!!m} onChange={e => e.target.checked ? atualizar({}) : setForm({ ...form, medidasTerreno: null })} /> Calcular pelas medidas do terreno retangular</label>
+      <small>{m ? 'Medidas em metros. Recuos em branco valem zero.' : 'Para terrenos irregulares, informe os valores diretamente.'}</small>
+    </div>
+    {m && Object.entries(medidas).map(([k, nome]) => <div key={k} className="wz-field">
+      <label htmlFor={k}>{nome} (m)</label><DecimalInput id={k} value={m[k] ?? ''} onChange={v => atualizar({ ...m, [k]: v })} />
+    </div>)}
+    {m && calcularTerreno(m).erro && <small role="alert" className="wz-full">{calcularTerreno(m).erro}</small>}
+    {Object.entries(camposTerreno).map(([k, [nome, formula]]) => <div key={k} className="wz-field">
+      <label htmlFor={'wz-' + k}>{nome}</label><DecimalInput id={'wz-' + k} readOnly={!!m} value={form[k] ?? ''} onChange={v => setForm({ ...form, [k]: v })} />
+      <small>{formula}</small>
+    </div>)}
+  </>;
+}

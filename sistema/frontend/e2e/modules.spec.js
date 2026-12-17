@@ -120,11 +120,17 @@ test('ações das operações: acompanhamento da proposta', async ({ page }) => 
   await linha.getByRole('button', { name: /Editar oportunidade/ }).click();
   await modal.locator('#op-prop-status').selectOption('enviada');
   await modal.locator('#op-prop-valor').fill('18000');
+  await modal.locator('#propostaAluguel').fill('8000');
+  await modal.locator('#propostaCdu').fill('10000');
+  await modal.locator('#op-metodo').selectOption('WhatsApp');
   await modal.locator('#op-prop-retorno').fill('2026-12-10');
   await modal.getByRole('button', { name: 'Salvar alterações' }).click();
   await expect(modal).toHaveCount(0);
   await expect(linha).toContainText('Enviada');
   await expect(linha).toContainText('R$ 18.000,00');
+  await expect(linha).toContainText('WhatsApp');
+  await expect(linha).toContainText('Aluguel R$ 8.000,00');
+  await expect(linha).toContainText('CDU R$ 10.000,00');
   await expect(linha).toContainText('retorno 10/12/2026');
   await expect(linha.getByRole('combobox')).toHaveValue('proposta');
   await page.getByLabel('Filtrar proposta').selectOption('enviada');

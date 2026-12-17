@@ -55,7 +55,7 @@ export default function ImovelDetalhe() {
   const isAdmin = getUser()?.role === 'admin';
   async function confirmarExclusao() {
     setExcluir({ ocupado: true });
-    try { await api(`/imoveis/${id}`, { method: 'DELETE' }); nav('/imoveis', { replace: true }); }
+    try { await api(`/imoveis/${id}`, { method: 'DELETE' }); nav(i.categoria === 'terreno' ? '/terrenos' : '/imoveis', { replace: true }); }
     catch (e) { setExcluir({ erro: e.message }); }
   }
   async function arquivar() {
@@ -143,7 +143,7 @@ export default function ImovelDetalhe() {
   const mapa = mapsUrl(i);
   const m2 = v => fmtNum(v, 'm²');
   const dimensoes = [
-    ['Área Bruta Locável (ABL)', m2(i.areaTotal)], ['Área útil', m2(i.areaUtil)],
+    ...(i.categoria === 'terreno' ? [['Área total do terreno', m2(i.areaTotal)], ['Perímetro', fmtNum(i.perimetro, 'm')], ['Área de recuo', m2(i.areaRecuo)]] : [['Área Bruta Locável (ABL)', m2(i.areaTotal)], ['Área útil', m2(i.areaUtil)]]),
     ...(i.areas || []).map(a => [a.nome, m2(a.area)]),
     ['Pé direito', fmtNum(i.peDireito, 'mts')], ['Frente', fmtNum(i.frenteImovel, 'mts')], ['Vagas', fmtNum(i.vagas)],
     ['Acessibilidade', i.acessibilidade || '—'], ['Infraestrutura', i.infraestrutura || '—'], ['Restrições de uso', i.restricoesUso || '—'],
@@ -171,7 +171,7 @@ export default function ImovelDetalhe() {
           <a className="btn btn-primary" href={`/apresentacao/${i.id}`} target="_blank" rel="noopener">Apresentação</a>
           <a className="btn btn-ghost" href={`/apresentacao/${i.id}/pdf`} target="_blank" rel="noopener">PDF</a>
           <button className="btn btn-ghost" onClick={() => copiarLink()}>Copiar link</button>
-          <Link className="btn btn-ghost" to={`/imoveis/${i.id}/editar`} state={{ backgroundLocation: location }}>Editar</Link>
+          <Link className="btn btn-ghost" to={`/${i.categoria === 'terreno' ? 'terrenos' : 'imoveis'}/${i.id}/editar`} state={{ backgroundLocation: location }}>Editar</Link>
           {isAdmin && <button className="btn btn-ghost collection-delete" onClick={() => setExcluir({})}>Excluir</button>}
       </div>} />
 
@@ -187,7 +187,7 @@ export default function ImovelDetalhe() {
             {i.periodoContrato && <span className="badge negociacao">{i.periodoContrato}</span>}
           </div>
           <dl className="detail-summary">
-            <div><dt>ABL</dt><dd>{fmtNum(i.areaTotal, 'm²')}</dd></div>
+            <div><dt>{i.categoria === 'terreno' ? 'Área total' : 'ABL'}</dt><dd>{fmtNum(i.areaTotal, 'm²')}</dd></div>
             <div><dt>Custo mensal total</dt><dd>{fmtMoney(custo)}</dd></div>
             {i.tipo === 'venda' && <div><dt>Venda</dt><dd>{fmtMoney(i.precoVenda)}</dd></div>}
           </dl>

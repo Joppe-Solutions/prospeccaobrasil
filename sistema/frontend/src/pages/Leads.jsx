@@ -8,7 +8,7 @@ import Modal from '../components/Modal';
 import { Avatar, PageHeader, StatusBadge } from '../components/UI';
 import './collections.css';
 
-const ORIGENS = { site: 'Site', anuncio: 'Anúncio', indicacao: 'Indicação', outro: 'Outro' };
+const ORIGENS = { site: 'Site', anuncio: 'Anúncio', indicacao: 'Indicação', ia: 'IA', outro: 'Outro' };
 const STATUS_LEAD = {
   novo: { label: 'Novo', badge: 'disponivel' },
   em_contato: { label: 'Em contato', badge: 'negociacao' },
@@ -122,7 +122,7 @@ export default function Leads() {
         {!row.original.telefone && !row.original.email ? <span className="muted">Sem contato</span> : null}
       </span>
     ) },
-    { accessorKey: 'origem', header: 'Origem', cell: ({ getValue }) => <span className="collection-tag">{ORIGENS[getValue()] || getValue()}</span> },
+    { accessorKey: 'origem', header: 'Origem', exportValue: l => ORIGENS[l.origem] || l.origem, cell: ({ getValue }) => <span className="collection-tag">{ORIGENS[getValue()] || getValue()}</span> },
     { accessorKey: 'status', header: 'Status', cell: ({ getValue }) => {
       const s = STATUS_LEAD[getValue()] || { label: getValue(), badge: getValue() };
       return <StatusBadge status={s.badge} label={s.label} />;

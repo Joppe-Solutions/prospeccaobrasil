@@ -21,16 +21,16 @@ const ALLOWED_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.pdf']);
 const DWG_MIME = new Set(['application/acad', 'application/x-acad', 'application/x-dwg', 'application/dwg', 'image/vnd.dwg', 'image/x-dwg']);
 
 const IMOVEL_FIELDS = [
-  'vagas', 'acessibilidade', 'infraestrutura', 'restricoesUso', 'luvas', 'valorPonto', 'carenciaMeses', 'codigo', 'titulo', 'tipo', 'categoria', 'status', 'endereco', 'numero', 'complemento',
+  'medidasTerreno', 'vagas', 'acessibilidade', 'infraestrutura', 'restricoesUso', 'luvas', 'valorPonto', 'carenciaMeses', 'codigo', 'titulo', 'tipo', 'categoria', 'status', 'endereco', 'numero', 'complemento',
   'bairro', 'cidade', 'uf', 'cep', 'latitude', 'longitude',
-  'areaTotal', 'areaUtil', 'pisoAreaVenda', 'jirau', 'mezanino', 'peDireito',
+  'perimetro', 'areaRecuo', 'areaTotal', 'areaUtil', 'pisoAreaVenda', 'jirau', 'mezanino', 'peDireito',
   'frenteImovel', 'cdu', 'aluguel', 'condominio', 'iptu', 'precoVenda',
   'periodoContrato', 'proprietario', 'telProprietario', 'proprietarioId', 'operadorId', 'parceiroId',
   'googleMapsUrl', 'googleDriveUrl', 'descricao', 'observacoes',
 ];
 const NUM_FIELDS = new Set([
   'vagas', 'luvas', 'valorPonto', 'carenciaMeses',
-  'areaTotal', 'areaUtil', 'pisoAreaVenda', 'jirau', 'mezanino', 'peDireito',
+  'perimetro', 'areaRecuo', 'areaTotal', 'areaUtil', 'pisoAreaVenda', 'jirau', 'mezanino', 'peDireito',
   'frenteImovel', 'cdu', 'aluguel', 'condominio', 'iptu', 'precoVenda',
   'latitude', 'longitude',
 ]);
@@ -99,8 +99,21 @@ module.exports = (prisma) => {
     if (('latitude' in d || 'longitude' in d) && (d.latitude == null) !== (d.longitude == null)) fail('Informe latitude e longitude juntas');
     return d;
   };
-  // Proprietário e operador vêm do mesmo cadastro, mas cada um precisa ter o papel certo
-  const validarVinculos = async (d) => {
+  const validarCadastro = async (d, atual = {}) => {
+    const item = { ...atual, ...d };
+    if (item.categoria === 'terreno') {
+      d.areaUtil = null;
+      if (item.medidasTerreno) {
+        let medidas;
+        try { medidas = JSON.parse(item.medidasTerreno); } catch { fail('Medidas inválidas'); }
+        if (!medidas || typeof medidas !== 'object') fail('Medidas inválidas');
+        const resultado = (await import('../lib/terreno.mjs')).calcularTerreno(medidas);
+        if (resultado.erro) fail(resultado.erro);
+        Object.assign(d, resultado);
+      } else if (item.areaTotal != null && Number(item.areaRecuo) > Number(item.areaTotal)) fail('O recuo excede a área total');
+    } else if (atual.categoria === 'terreno' || item.medidasTerreno || item.areaRecuo != null || item.perimetro != null) {
+      Object.assign(d, { medidasTerreno: null, areaRecuo: null, perimetro: null });
+    }
     for (const [campo, papel, rotulo] of [['proprietarioId', 'proprietario', 'Proprietário'], ['operadorId', 'operador', 'Operador do ponto']]) {
       if (d[campo] == null) continue;
       const p = await prisma.proprietario.findUnique({ where: { id: d[campo] }, select: { papel: true } });
@@ -259,7 +272,7 @@ module.exports = (prisma) => {
   r.post('/', asyncHandler(async (req, res) => {
     const areas = pickAreas(req.body);
     const d = comMapa({ ...pickImovel(req.body), ...(areas ? legadoDasAreas(areas) : {}) });
-    await validarVinculos(d);
+    await validarCadastro(d);
     if (!d.endereco || !d.cidade) return res.status(400).json({ error: 'Endereço e cidade são obrigatórios' });
     if (areas?.length) d.areas = { create: areas };
 
@@ -303,7 +316,7 @@ module.exports = (prisma) => {
     if (!atual) return res.status(404).json({ error: 'Imóvel não encontrado' });
     const areas = pickAreas(req.body);
     const data = comMapa({ ...pickImovel(req.body), ...(areas ? legadoDasAreas(areas) : {}) }, atual);
-    await validarVinculos(data);
+    await validarCadastro(data, atual);
     if (areas) data.areas = { deleteMany: {}, create: areas };
     const atualizado = await prisma.imovel.update({ where: { id }, data, include: AREAS });
     aquecerLocalizacao(atualizado);

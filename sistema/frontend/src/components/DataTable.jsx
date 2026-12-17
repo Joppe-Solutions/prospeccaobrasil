@@ -7,7 +7,7 @@ const normalizar = valor => String(valor ?? '').normalize('NFD').replace(/[̀-ͯ
 const valorDaColuna = (coluna, item) => (coluna.accessorFn ? coluna.accessorFn(item) : coluna.accessorKey ? item[coluna.accessorKey] : '');
 
 // Tabela do TourFlow com a busca e os filtros das listagens em uma linha acima (FilterBar).
-export default function DataTable({ columns, data = [], loading, error, onRetry, emptyTitle = 'Nenhum resultado encontrado', emptyDescription = 'Tente ajustar a busca ou os filtros.', searchPlaceholder = 'Buscar…', searchValue, onSearchChange, toolbar, pageSize = 10, pagination = true, search = true, exportName, compact = false, emptyAction }) {
+export default function DataTable({ onRowClick, columns, data = [], loading, error, onRetry, emptyTitle = 'Nenhum resultado encontrado', emptyDescription = 'Tente ajustar a busca ou os filtros.', searchPlaceholder = 'Buscar…', searchValue, onSearchChange, toolbar, pageSize = 10, pagination = true, search = true, exportName, compact = false, emptyAction }) {
   const [busca, setBusca] = useState('');
   const termo = searchValue ?? busca;
   const trocarBusca = valor => (onSearchChange ? onSearchChange(valor) : setBusca(valor));
@@ -26,7 +26,7 @@ export default function DataTable({ columns, data = [], loading, error, onRetry,
       {search && <div className="table-busca"><Input aria-label={searchPlaceholder} placeholder={searchPlaceholder} value={termo} onChange={e => trocarBusca(e.target.value)} icon="fas fa-search" /></div>}
       {toolbar}
     </div>}
-    <TabelaTourflow columns={columns} data={linhas} loading={loading} error={error || null} onRetry={onRetry} pageSize={pageSize} showPagination={pagination}
+    <TabelaTourflow onRowClick={onRowClick} columns={columns} data={linhas} loading={loading} error={error || null} onRetry={onRetry} pageSize={pageSize} showPagination={pagination}
       emptyMessage={emptyTitle} emptyDescription={emptyDescription} emptyAction={emptyAction} emptyIcon="fas fa-inbox"
       exportable={false} stickyColumns={compact ? 0 : 'auto'} />
   </div>;

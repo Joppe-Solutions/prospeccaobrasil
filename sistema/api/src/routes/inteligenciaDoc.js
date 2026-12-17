@@ -34,7 +34,7 @@ module.exports = (prisma) => {
     if (!analise) return res.status(404).send('Análise não encontrada');
     const demo = await demografia(analise.imovel);
     res.setHeader('Cache-Control', 'private, no-store');
-    res.type('html').send(renderInteligencia(analise.imovel, analise, demo));
+    res.type('html').send(renderInteligencia(analise.imovel, analise, demo, req.query.token));
   });
   return r;
 };

@@ -12,6 +12,7 @@ const toCents = (v) => Math.round(Number(v || 0) * 100);
 module.exports = (prisma) => {
   const r = express.Router();
   r.use(auth, requireRole('admin'));
+  r.use('/negocios', require('./negocios')(prisma));
 
   r.get('/', asyncHandler(async (req, res) => {
     const despesas = await prisma.imovelDespesa.findMany({
