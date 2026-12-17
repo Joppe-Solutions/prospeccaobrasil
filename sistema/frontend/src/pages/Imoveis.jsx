@@ -8,7 +8,7 @@ import DataTable from '../components/DataTable';
 import { PageHeader, StatusBadge } from '../components/UI';
 import './collections.css';
 
-const statusDocumentos = i => ['planta', 'inteligencia', 'rgi', 'avcb', 'iptu_doc', ...(Number(i.condominio) > 0 ? ['convencao'] : [])].every(tipo => i.documentos?.some(d => d.tipo === tipo)) ? 'Completa' : 'Pendente';
+const statusDocumentos = i => [...(ehTerreno(i.categoria) ? ['pre_analise'] : []), 'planta', 'inteligencia', 'rgi', 'avcb', 'iptu_doc', ...(Number(i.condominio) > 0 ? ['convencao'] : [])].every(tipo => i.documentos?.some(d => d.tipo === tipo)) ? 'Completa' : 'Pendente';
 
 export default function Imoveis({ terrenos = false }) {
   const base = terrenos ? '/terrenos' : '/imoveis';

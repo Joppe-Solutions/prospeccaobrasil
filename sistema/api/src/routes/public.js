@@ -2,11 +2,11 @@ const { chave } = require('../lib/ativos');
 const express = require('express');
 const { custoTotal } = require('../services/inteligencia');
 const asyncHandler = require('../middleware/async');
-const { DOC_PUBLICOS } = require('../lib/publicDocs');
+const { documentoPublico } = require('../lib/publicDocs');
 
 const CAMPOS_PUBLICOS = [
   'id', 'codigo', 'titulo', 'tipo', 'categoria', 'status', 'endereco', 'numero', 'complemento',
-  'bairro', 'cidade', 'uf', 'cep', 'latitude', 'longitude', 'areaTotal', 'areaUtil', 'profundidade', 'perimetro', 'areaRecuo', 'pisoAreaVenda',
+  'bairro', 'cidade', 'uf', 'cep', 'latitude', 'longitude', 'areaTotal', 'areaUtil', 'profundidade', 'perimetro', 'areaRecuo', 'areaConstruida', 'pisoAreaVenda',
   'jirau', 'mezanino', 'peDireito', 'frenteImovel', 'vagas', 'acessibilidade', 'cdu', 'aluguel',
   'condominio', 'iptu', 'precoVenda', 'periodoContrato', 'googleMapsUrl', 'descricao', 'atualizadoEm',
 ];
@@ -51,7 +51,7 @@ module.exports = (prisma) => {
       areas: i.areas.map(({ nome, area }) => ({ nome, area })),
       fotos: i.fotos.map(({ id, arquivo, legenda, ordem, principal }) => ({ id, arquivo, legenda, ordem, principal })),
       documentos: i.documentos
-        .filter((d) => DOC_PUBLICOS.has(d.tipo))
+        .filter((d) => documentoPublico(d))
         .map(({ id, tipo, nome, url, arquivo, criadoEm }) => ({ id, tipo, nome, url, arquivo, criadoEm })),
       analise: analise ? { score: analise.score, resumo: analise.resumo, criadoEm: analise.criadoEm } : null,
       custoTotal: custoTotal(i),

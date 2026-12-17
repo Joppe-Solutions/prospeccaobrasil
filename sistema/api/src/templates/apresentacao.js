@@ -1,5 +1,5 @@
 const { Prisma } = require('@prisma/client');
-const { DOC_PUBLICOS } = require('../lib/publicDocs');
+const { documentoPublico } = require('../lib/publicDocs');
 const styles = require('./apresentacao.styles');
 const G = require('./graficos');
 
@@ -34,7 +34,7 @@ function locationUrl(i) {
   return MAPS_AUTO + encodeURIComponent([address(i), i.bairro, i.cidade, i.uf, i.cep].filter(Boolean).join(', '));
 }
 const labels = {
-  planta: 'Planta do imóvel', dwg: 'Planta DWG', outro: 'Outro documento', inteligencia: 'Inteligência de mercado', rgi: 'RGI / Habite-se',
+  pre_analise: 'Pré-Análise', planta: 'Planta do imóvel', dwg: 'Planta DWG', outro: 'Outro documento', inteligencia: 'Inteligência de mercado', rgi: 'RGI / Habite-se',
   avcb: 'AVCB', convencao: 'Convenção de condomínio', regimento: 'Regimento interno', iptu_doc: 'IPTU',
 };
 const statuses = { disponivel: 'Disponível', em_analise: 'Em análise', concluido: 'Concluído' };
@@ -128,7 +128,7 @@ function renderApresentacao(i, qrData, { completa = false, mapa = null, contexto
   const sale = i.tipo === 'venda';
   const deal = { venda: 'Ativo comercial à venda', passagem_ponto: 'Passagem de ponto comercial' }[i.tipo] || 'Locação';
   const photos = (i.fotos || []).filter(f => f.arquivo);
-  const docs = (i.documentos || []).filter(d => DOC_PUBLICOS.has(d.tipo)).map(d => ({
+  const docs = (i.documentos || []).filter(d => documentoPublico(d)).map(d => ({
     ...d, href: d.arquivo ? uploadUrl(d.arquivo) : safeUrl(d.url),
   })).filter(d => d.href);
   // Nome de arquivo de câmera/scanner ("IMG_0371.webp") não serve de título: usa o tipo, numerado quando se repete
@@ -155,7 +155,12 @@ function renderApresentacao(i, qrData, { completa = false, mapa = null, contexto
   ];
   const areas = (i.areas || []).map(a => ['area', a.nome, '', measure(a.area)]);
   const terreno = ['terreno', 'terreno_galpao'].includes(i.categoria);
-  const dimensions = [...(terreno ? [...(i.categoria === 'terreno_galpao' ? [['area', 'Área útil', '', measure(i.areaUtil)]] : []), ['area', 'Profundidade do terreno', '', measure(i.profundidade, 'm')], ['area', 'Perímetro', '', measure(i.perimetro, 'm')], ['area', 'Área de recuo', '', measure(i.areaRecuo)]] : [['area', 'Área útil', '', measure(i.areaUtil)]]),
+  const dimensions = [...(terreno ? [
+    ['area', 'Área total do terreno', '', measure(i.areaTotal)],
+    ['area', 'Área de recuo', '', measure(i.areaRecuo)],
+    ['area', 'Área remanescente', '', measure(present(i.areaTotal) && present(i.areaRecuo) ? Math.round((Number(i.areaTotal) - Number(i.areaRecuo))*100)/100 : null)],
+    ['area', 'Área construída', '', measure(i.areaConstruida)],
+    ...(i.categoria === 'terreno_galpao' ? [['area', 'Área útil', '', measure(i.areaUtil)]] : []), ['area', 'Profundidade do terreno', '', measure(i.profundidade, 'm')], ['area', 'Perímetro', '', measure(i.perimetro, 'm')]] : [['area', 'Área útil', '', measure(i.areaUtil)]]),
     ...(areas.length ? areas : [['area', 'Piso / área de venda', '', measure(i.pisoAreaVenda)], ['area', 'Jirau', '', measure(i.jirau)], ['area', 'Mezanino', '', measure(i.mezanino)]]),
     ['ponto', terreno ? 'Frente do terreno' : 'Frente de loja', '', measure(i.frenteImovel, 'mts')], ['altura', 'Pé-direito loja', '', measure(i.peDireito, 'mts')], ...(present(i.vagas) ? [['vagas', 'Vagas', 'Estacionamento', String(i.vagas)]] : [])]
     // Medida não cadastrada não vira linha vazia (a ABL aparece só no destaque da primeira folha)

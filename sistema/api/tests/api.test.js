@@ -1506,7 +1506,7 @@ test('terreno, proposta, origem IA e financeiro por negócio', async () => {
   const salvo = await post(path, negocio);
   assert.equal(salvo.status, 200, JSON.stringify(salvo.body));
   const { resultado, custo, comissao } = await import('../src/lib/negocio.mjs');
-  assert.deepEqual(resultado(salvo.body), { receita: 200000, despesas: 10000, recebido: 200000, receber: 0, pagar: 20000, impostos: 20000, lucro: 170000, empresa: 119000, executivo: 51000 });
+  assert.deepEqual(resultado(salvo.body), { receita: 200000, despesas: 10000, recebido: 200000, receber: 0, pagar: 20000, impostos: 20000, lucro: 170000, empresa: 113000, executivo: 57000 });
   assert.deepEqual(custo(salvo.body.despesas[0], salvo.body), { empresa: 7000, executivo: 3000 });
   assert.equal(comissao({ metodo: 'percentual', base: 1050, fator: 2.5 }), 2625);
   assert.equal(comissao({ metodo: 'fixo', base: 14.32 }), 1432);
@@ -1542,4 +1542,19 @@ test('código exato e categoria delimitam todo o ciclo do ativo', async () => {
   assert.equal((await req('GET','/api/imoveis/'+criado.body.id,{token})).body.id,n.body.id);
   assert.equal((await req('PUT','/api'+url,{token,body:{codigo:'GalP-01'}})).status,200);
   assert.equal((await req('GET','/api'+url,{token})).status,404);
+});
+
+test('Luiz: divisão do bruto, imposto sobre a empresa e custos por pagador', async () => {
+  const { imposto, demonstrativo } = await import('../src/lib/negocio.mjs');
+  const n = { percentual: 50, aliquota: 11.2, baseImposto: 'empresa', receitas: [{ metodo:'alugueis', base:25000, fator:1 }], despesas: [] };
+  assert.equal(imposto(n),140000);
+  assert.equal(imposto({...n,baseImposto:'total'}),280000);
+  n.despesas.push({categoria:'impostos', valor:1400, pagador:'rateio'}, {categoria:'planta', valor:600, pagador:'empresa'});
+  const r = demonstrativo(n);
+  assert.deepEqual(r.empresa, { receita:1250000, despesas:60000, impostos:70000, lucro:1120000 });
+  assert.deepEqual(r.executivo, { receita:1250000, despesas:0, impostos:70000, lucro:1180000 });
+  assert.equal(r.total.lucro,2300000);
+  n.despesas[1].pagador='executivo';
+  assert.equal(demonstrativo(n).executivo.lucro,1120000);
+  assert.equal(demonstrativo({...n,percentual:0,despesas:[]}).empresa.lucro,2500000);
 });

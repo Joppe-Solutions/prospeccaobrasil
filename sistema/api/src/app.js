@@ -27,7 +27,7 @@ app.use(cors({ origin: (origin, cb) => cb(null, !origin || ORIGENS.includes(orig
 app.use(express.json({ limit: '10mb' }));
 // Entrega controlada de uploads: fotos e documentos de tipos públicos são abertos;
 // documentos internos exigem autenticação (header Authorization ou ?token=).
-const { DOC_PUBLICOS } = require('./lib/publicDocs');
+const { documentoPublico } = require('./lib/publicDocs');
 const { usuarioDaRequisicao } = require('./middleware/auth');
 app.get('/uploads/:arquivo', async (req, res) => {
   const arquivo = path.basename(String(req.params.arquivo || ''));
@@ -51,7 +51,7 @@ app.get('/uploads/:arquivo', async (req, res) => {
       return res.download(filePath, modelo.arquivoNome || arquivo);
     }
     const doc = await prisma.imovelDocumento.findFirst({ where: { arquivo } });
-    if (doc && !DOC_PUBLICOS.has(doc.tipo)) {
+    if (doc && !documentoPublico(doc)) {
       // Documento privado: exige sessão válida
       if (!(await usuarioDaRequisicao(req))) return res.status(401).json({ error: 'Documento restrito' });
       res.setHeader('Cache-Control', 'private, no-store');
@@ -61,7 +61,7 @@ app.get('/uploads/:arquivo', async (req, res) => {
       const foto = await prisma.imovelFoto.findFirst({ where: { arquivo } });
       if (!foto) return res.status(404).json({ error: 'Não encontrado' });
     }
-    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Cache-Control', doc?.tipo === 'pre_analise' ? 'no-store' : 'public, max-age=86400');
     res.sendFile(filePath);
   } catch (e) { res.status(500).json({ error: 'Erro interno' }); }
 });

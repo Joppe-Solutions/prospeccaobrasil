@@ -167,6 +167,7 @@ model Parceiro {
 }
 
 model Imovel {
+  areaConstruida Decimal? @map("area_construida")
   profundidade Decimal?
   perimetro Decimal?
   areaRecuo Decimal? @map("area_recuo")
@@ -279,6 +280,7 @@ model ImovelFoto {
 }
 
 model ImovelDocumento {
+  publicar Boolean @default(false)
   id        Int      @id @default(autoincrement())
   imovelId  Int      @map("imovel_id")
   tipo      String // planta | inteligencia | pre_analise | rgi | avcb | convencao | regimento | dwg | iptu_doc | outro
@@ -506,6 +508,7 @@ model ModeloContrato {
 }
 
 model Negocio {
+  baseImposto String @default("total") @map("base_imposto")
   id Int @id @default(autoincrement())
   empresaId Int @map("empresa_id")
   empresa Empresa @relation(fields:[empresaId],references:[id],onDelete:Restrict)

@@ -1,4 +1,4 @@
-import { caminhoAtivo, categorias as CATEGORIAS, ehTerreno } from '../lib/ativos';
+import { remanescente, caminhoAtivo, categorias as CATEGORIAS, ehTerreno } from '../lib/ativos';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import Selecao from '../components/Selecao';
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
@@ -81,6 +81,7 @@ export default function ImovelDetalhe() {
     e.preventDefault();
     const fd = new FormData();
     fd.append('tipo', docTipo); fd.append('nome', docNome); fd.append('url', docUrl);
+    if (e.currentTarget.elements.publicar?.checked) fd.append('publicar', 'true');
     if (docFileRef.current.files[0]) fd.append('arquivo', docFileRef.current.files[0]);
     try {
       const res = await fetch(`/api${caminho}/documentos`, { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: fd });
@@ -143,9 +144,10 @@ export default function ImovelDetalhe() {
     } catch { flash('Não foi possível copiar o link'); }
   }
   const mapa = mapsUrl(i);
+  const padrao = ehTerreno(i.categoria) ? [...DOC_PADRAO, ['pre_analise', 'Pré-Análise']] : DOC_PADRAO;
   const m2 = v => fmtNum(v, 'm²');
   const dimensoes = [
-    ...(ehTerreno(i.categoria) ? [['Área total do terreno', m2(i.areaTotal)], ['Profundidade do terreno', fmtNum(i.profundidade, 'm')], ...(i.categoria === 'terreno_galpao' ? [['Área útil', m2(i.areaUtil)]] : []), ['Perímetro', fmtNum(i.perimetro, 'm')], ['Área de recuo', m2(i.areaRecuo)]] : [['Área Bruta Locável (ABL)', m2(i.areaTotal)], ['Área útil', m2(i.areaUtil)]]),
+    ...(ehTerreno(i.categoria) ? [['Área total do terreno', m2(i.areaTotal)], ['Área de recuo', m2(i.areaRecuo)], ['Área remanescente', m2(remanescente(i))], ['Área construída', m2(i.areaConstruida)], ['Profundidade do terreno', fmtNum(i.profundidade, 'm')], ...(i.categoria === 'terreno_galpao' ? [['Área útil', m2(i.areaUtil)]] : []), ['Perímetro', fmtNum(i.perimetro, 'm')]] : [['Área Bruta Locável (ABL)', m2(i.areaTotal)], ['Área útil', m2(i.areaUtil)]]),
     ...(i.areas || []).map(a => [a.nome, m2(a.area)]),
     ['Pé direito', fmtNum(i.peDireito, 'mts')], ['Frente', fmtNum(i.frenteImovel, 'mts')], ['Vagas', fmtNum(i.vagas)],
     ['Acessibilidade', i.acessibilidade || '—'], ['Infraestrutura', i.infraestrutura || '—'], ['Restrições de uso', i.restricoesUso || '—'],
@@ -263,13 +265,14 @@ export default function ImovelDetalhe() {
 
       <div className="panel">
         <h2>Documentos</h2>
-        <p>Documentação: <strong>{DOC_PADRAO.filter(([tipo]) => tipo !== 'convencao' || Number(i.condominio) > 0).every(([tipo]) => i.documentos.some(d => d.tipo === tipo)) ? 'Completa' : 'Pendente'}</strong></p>
-        <ul>{DOC_PADRAO.map(([tipo, nome]) => <li key={tipo}>{nome}: {i.documentos.some(d => d.tipo === tipo) ? 'Recebido' : tipo === 'convencao' && !(Number(i.condominio) > 0) ? 'Quando aplicável' : 'Pendente'}</li>)}</ul>
+        <p>Documentação: <strong>{padrao.filter(([tipo]) => tipo !== 'convencao' || Number(i.condominio) > 0).every(([tipo]) => i.documentos.some(d => d.tipo === tipo)) ? 'Completa' : 'Pendente'}</strong></p>
+        <ul>{padrao.map(([tipo, nome]) => <li key={tipo}>{nome}: {i.documentos.some(d => d.tipo === tipo) ? 'Recebido' : tipo === 'convencao' && !(Number(i.condominio) > 0) ? 'Quando aplicável' : 'Pendente'}</li>)}</ul>
         <form onSubmit={addDoc} className="inline-form">
           <div className="field"><label htmlFor="doc-tipo">Tipo</label><Selecao id="doc-tipo" value={docTipo} onChange={e => setDocTipo(e.target.value)}>{DOC_TIPOS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Selecao></div>
           <div className="field grow"><label htmlFor="doc-nome">Nome <span className="collection-optional">Opcional</span></label><input id="doc-nome" value={docNome} onChange={e => setDocNome(e.target.value)} /></div>
           <div className="field grow"><label htmlFor="doc-url">Link <span className="collection-optional">Opcional</span></label><input id="doc-url" value={docUrl} onChange={e => setDocUrl(e.target.value)} placeholder="https://" /></div>
           <div className="field"><label htmlFor="doc-arquivo">Arquivo</label><input id="doc-arquivo" ref={docFileRef} type="file" /></div>
+          {docTipo === 'pre_analise' && ehTerreno(i.categoria) && <label><input type="checkbox" name="publicar" /> Publicar Pré-Análise na apresentação</label>}
           <button className="btn btn-ghost">Adicionar documento</button>
         </form>
         {i.documentos.length === 0 && <p className="muted">Nenhum documento anexado.</p>}
@@ -282,7 +285,7 @@ export default function ImovelDetalhe() {
                 <button type="button" className="icon-button" aria-label={`Mover ${d.nome} para cima`} disabled={ordenando || index === 0} onClick={() => ordenarDocs(index, index - 1)}><ArrowUp size={16} /></button>
                 <button type="button" className="icon-button" aria-label={`Mover ${d.nome} para baixo`} disabled={ordenando || index === i.documentos.length - 1} onClick={() => ordenarDocs(index, index + 1)}><ArrowDown size={16} /></button>
               </td>
-              <td><b>{DOC_TIPOS.find(t => t[0] === d.tipo)?.[1] || d.tipo}</b></td>
+              <td><b>{DOC_TIPOS.find(t => t[0] === d.tipo)?.[1] || d.tipo}</b>{d.tipo === 'pre_analise' && ehTerreno(i.categoria) && <label><input type="checkbox" checked={d.publicar} onChange={e => api(`${caminho}/documentos/${d.id}`, { method: 'PATCH', body: JSON.stringify({ publicar: e.target.checked }) }).then(load).catch(err => flash(err.message))} /> Exibir na apresentação</label>}</td>
               <td>{d.url || d.arquivo ? <a href={d.url || `/uploads/${d.arquivo}?token=${arquivoToken}`} target="_blank" rel="noopener noreferrer">{d.nome}</a> : d.nome}</td>
               <td className="col-acoes"><button type="button" className="btn btn-ghost btn-sm" aria-label={`Renomear ${d.nome}`} onClick={() => setEditDoc({ id: d.id, nome: d.nome })}><PencilSimple size={18} /></button><button className="btn btn-ghost btn-sm collection-delete" onClick={() => api(`${caminho}/documentos/${d.id}`, { method: 'DELETE' }).then(load)}>Excluir</button></td>
             </tr>

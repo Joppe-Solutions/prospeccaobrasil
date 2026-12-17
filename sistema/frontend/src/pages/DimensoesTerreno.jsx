@@ -1,17 +1,20 @@
+import { remanescente } from '../lib/ativos';
 import { medidas, calcularTerreno } from '../../../api/src/lib/terreno.mjs';
 import { DecimalInput } from '../components/NumberFields';
 
 export const camposTerreno = {
   areaTotal: ['Área Total do Terreno (m²)', 'Largura × profundidade'],
-  perimetro: ['Perímetro (m)', '2 × (largura + profundidade)'],
   areaRecuo: ['Área de Recuo (m²)', 'Área total − (largura − recuos laterais) × (profundidade − recuos frontal e de fundos)'],
+  areaRemanescente: ['Área remanescente (m²)', 'Área total do terreno − área de recuo'],
+  areaConstruida: ['Área construída (m²)', 'Opcional. Não altera as áreas do terreno.'],
+  perimetro: ['Perímetro (m)', '2 × (largura + profundidade)'],
 };
 
 export default function DimensoesTerreno({ form, setForm }) {
   const m = form.medidasTerreno ? JSON.parse(form.medidasTerreno) : null;
   function atualizar(next) {
     const result = calcularTerreno(next);
-    setForm(f => ({ ...f, profundidade: next.profundidade, medidasTerreno: JSON.stringify(next), areaTotal: result.areaTotal ?? '', perimetro: result.perimetro ?? '', areaRecuo: result.areaRecuo ?? '' }));
+    setForm(f => ({ ...f, profundidade: next.profundidade, medidasTerreno: JSON.stringify(next), ...(result.erro ? {} : result) }));
   }
   return <>
     <div className="wz-field wz-full">
@@ -26,8 +29,8 @@ export default function DimensoesTerreno({ form, setForm }) {
       <label htmlFor={k}>{nome} (m)</label><DecimalInput fixo id={k} value={m[k] ?? ''} onChange={v => atualizar({ ...m, [k]: v })} />
     </div>)}
     {m && calcularTerreno(m).erro && <small role="alert" className="wz-full">{calcularTerreno(m).erro}</small>}
-    {Object.entries(camposTerreno).map(([k, [nome, formula]]) => <div key={k} className="wz-field">
-      <label htmlFor={'wz-' + k}>{nome}</label><DecimalInput fixo id={'wz-' + k} readOnly={!!m} value={form[k] ?? ''} onChange={v => setForm({ ...form, [k]: v })} />
+    {Object.entries(camposTerreno).map(([k, [nome, formula]]) => <div key={k} className="wz-field wz-full">
+      <label htmlFor={'wz-' + k}>{nome}</label><DecimalInput fixo id={'wz-' + k} readOnly={k === 'areaRemanescente' || (!!m && k !== 'areaConstruida')} value={(k === 'areaRemanescente' ? remanescente(form) : form[k]) ?? ''} onChange={v => setForm({ ...form, [k]: v })} />
       <small>{formula}</small>
     </div>)}
   </>;

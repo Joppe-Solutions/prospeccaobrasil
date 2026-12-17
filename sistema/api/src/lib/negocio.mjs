@@ -18,22 +18,35 @@ export function custo(d, n) {
   const empresa = d.pagador === 'empresa' ? valor : d.pagador === 'executivo' ? 0 : valor - proporcao(valor, n.percentual);
   return { empresa, executivo: valor - empresa };
 }
-export function resultado(n, mes = '') {
+export function demonstrativo(n, mes = '') {
   let receita = 0, recebido = 0, despesas = 0, impostos = 0, pagar = 0;
   for (const r of n.receitas) {
     if (mes && !r.data.startsWith(mes)) continue;
     receita += comissao(r);
     if (r.status === 'recebido') recebido += comissao(r);
   }
+  const parte = { receita: proporcao(receita, n.percentual), despesas: 0, impostos: 0 };
   for (const d of n.despesas) {
     if (mes && !d.data.startsWith(mes)) continue;
+    parte[d.categoria === 'impostos' ? 'impostos' : 'despesas'] += custo(d, n).executivo;
     if (d.categoria === 'impostos') impostos += cents(d.valor);
     else despesas += cents(d.valor);
     if (d.status === 'pendente') pagar += cents(d.valor);
   }
   const lucro = receita - despesas - impostos;
-  const executivo = proporcao(lucro, n.percentual);
-  return { receita, recebido, receber: receita - recebido, despesas, impostos, pagar, lucro, executivo, empresa: lucro - executivo };
+  const executivo = parte.receita - parte.impostos - parte.despesas;
+  const empresa = lucro - executivo;
+  return {
+    total: { receita, recebido, receber: receita - recebido, despesas, impostos, pagar, lucro, executivo, empresa },
+    empresa: { receita: receita - parte.receita, despesas: despesas - parte.despesas, impostos: impostos - parte.impostos, lucro: empresa },
+    executivo: { ...parte, lucro: executivo },
+  };
 }
-export const imposto = n => proporcao(resultado(n).receita, n.aliquota);
+export function resultado(n, mes) { return demonstrativo(n, mes).total; }
+export function baseTributavel(n) {
+  const valor = n.receitas.reduce((s,r) => s + comissao(r), 0);
+  return n.baseImposto === 'empresa' ? valor - proporcao(valor, n.percentual) : valor;
+
+}
+export const imposto = n => proporcao(baseTributavel(n), n.aliquota);
 export const codigo = n => 'NEG-' + String(n.id).padStart(4, '0');

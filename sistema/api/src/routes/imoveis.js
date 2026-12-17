@@ -24,14 +24,14 @@ const DWG_MIME = new Set(['application/acad', 'application/x-acad', 'application
 const IMOVEL_FIELDS = [
   'medidasTerreno', 'vagas', 'acessibilidade', 'infraestrutura', 'restricoesUso', 'luvas', 'valorPonto', 'carenciaMeses', 'codigo', 'titulo', 'tipo', 'categoria', 'status', 'endereco', 'numero', 'complemento',
   'bairro', 'cidade', 'uf', 'cep', 'latitude', 'longitude',
-  'profundidade', 'perimetro', 'areaRecuo', 'areaTotal', 'areaUtil', 'pisoAreaVenda', 'jirau', 'mezanino', 'peDireito',
+  'profundidade', 'perimetro', 'areaRecuo', 'areaConstruida', 'areaTotal', 'areaUtil', 'pisoAreaVenda', 'jirau', 'mezanino', 'peDireito',
   'frenteImovel', 'cdu', 'aluguel', 'condominio', 'iptu', 'precoVenda',
   'periodoContrato', 'proprietario', 'telProprietario', 'proprietarioId', 'operadorId', 'parceiroId',
   'googleMapsUrl', 'googleDriveUrl', 'descricao', 'observacoes',
 ];
 const NUM_FIELDS = new Set([
   'vagas', 'luvas', 'valorPonto', 'carenciaMeses',
-  'profundidade', 'perimetro', 'areaRecuo', 'areaTotal', 'areaUtil', 'pisoAreaVenda', 'jirau', 'mezanino', 'peDireito',
+  'profundidade', 'perimetro', 'areaRecuo', 'areaConstruida', 'areaTotal', 'areaUtil', 'pisoAreaVenda', 'jirau', 'mezanino', 'peDireito',
   'frenteImovel', 'cdu', 'aluguel', 'condominio', 'iptu', 'precoVenda',
   'latitude', 'longitude',
 ]);
@@ -118,8 +118,8 @@ module.exports = (prisma, tipoAtivo) => {
         if (resultado.erro) fail(resultado.erro);
         Object.assign(d, resultado);
       } else if (item.areaTotal != null && Number(item.areaRecuo) > Number(item.areaTotal)) fail('O recuo excede a área total');
-    } else if (item.profundidade != null || item.medidasTerreno || item.areaRecuo != null || item.perimetro != null) {
-      Object.assign(d, { profundidade: null, medidasTerreno: null, areaRecuo: null, perimetro: null });
+    } else if (item.areaConstruida != null || item.profundidade != null || item.medidasTerreno || item.areaRecuo != null || item.perimetro != null) {
+      Object.assign(d, { areaConstruida: null, profundidade: null, medidasTerreno: null, areaRecuo: null, perimetro: null });
     }
     for (const [campo, papel, rotulo] of [['proprietarioId', 'proprietario', 'Proprietário'], ['operadorId', 'operador', 'Operador do ponto']]) {
       if (d[campo] == null) continue;
@@ -417,7 +417,7 @@ module.exports = (prisma, tipoAtivo) => {
       const documento = await prisma.$transaction(async (tx) => {
         const ultimo = await tx.imovelDocumento.aggregate({ where: { imovelId: req.ativoId }, _max: { ordem: true } });
         return tx.imovelDocumento.create({
-          data: { imovelId: req.ativoId, tipo, nome: String(nome || '').trim() || req.file?.originalname || url, url, arquivo: req.file?.filename || null, ordem: (ultimo._max.ordem ?? -1) + 1 },
+          data: { imovelId: req.ativoId, tipo, publicar: tipoAtivo === 'terrenos' && tipo === 'pre_analise' && req.body.publicar === 'true', nome: String(nome || '').trim() || req.file?.originalname || url, url, arquivo: req.file?.filename || null, ordem: (ultimo._max.ordem ?? -1) + 1 },
         });
       });
       res.json(documento);
@@ -444,6 +444,11 @@ module.exports = (prisma, tipoAtivo) => {
   }));
 
   r.patch('/:codigo/documentos/:docId', asyncHandler(async (req, res) => {
+    if (tipoAtivo === 'terrenos' && typeof req.body.publicar === 'boolean') {
+      const doc = await prisma.imovelDocumento.findFirst({ where: { id: +req.params.docId, imovelId: req.ativoId, tipo: 'pre_analise' } });
+      if (!doc) return res.status(404).json({ error: 'Pré-Análise não encontrada' });
+      return res.json(await prisma.imovelDocumento.update({ where: { id: doc.id }, data: { publicar: req.body.publicar } }));
+    }
     const nome = typeof req.body.nome === 'string' ? req.body.nome.trim() : '';
     if (!nome || nome.length > 255) fail('Informe um nome de até 255 caracteres');
     const doc = await prisma.imovelDocumento.findFirst({ where: { id: +req.params.docId, imovelId: req.ativoId } });

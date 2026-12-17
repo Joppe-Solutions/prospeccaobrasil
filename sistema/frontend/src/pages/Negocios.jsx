@@ -6,15 +6,15 @@ import DataTable from '../components/DataTable';
 import Modal from '../components/Modal';
 import Selecao from '../components/Selecao';
 import { DecimalInput, DinheiroInput } from '../components/NumberFields';
-import { bases, categorias, codigo, comissao, custo, estados, imposto, metodos, pagadores, resultado, tipos } from '../../../api/src/lib/negocio.mjs';
+import { bases, categorias, codigo, demonstrativo, baseTributavel, comissao, custo, estados, imposto, metodos, pagadores, resultado, tipos } from '../../../api/src/lib/negocio.mjs';
 import './negocios.css';
 
 const moeda = v => (v / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const endpoint = '/financeiro/negocios';
 const hoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 const opcoes = lista => Object.fromEntries(lista.map(i => [i.id, i.nome || i.codigo + ' · ' + i.endereco]));
-const valores = { receita: 'Receita total', despesas: 'Despesas', impostos: 'Impostos', lucro: 'Lucro líquido', empresa: 'Parte da empresa', executivo: 'Parte do executivo' };
-const padrao = { status: 'andamento', tipo: 'locacao', percentual: 0, receitas: [], despesas: [] };
+const valores = { receita: 'Receita total', despesas: 'Despesas', impostos: 'Impostos', lucro: 'Lucro líquido', empresa: 'Líquido da empresa', executivo: 'Repasse líquido' };
+const padrao = { baseImposto: 'empresa', status: 'andamento', tipo: 'locacao', percentual: 0, receitas: [], despesas: [] };
 
 function Campo({ nome, options, value, onChange, tipo = 'text', required = true, disabled }) {
   const id = useId();
@@ -31,7 +31,8 @@ function Campo({ nome, options, value, onChange, tipo = 'text', required = true,
 function Ficha({ n, set, dados }) {
   const mudar = patch => set({ ...n, ...patch });
   const calculado = imposto(n);
-  const resumo = resultado({ ...n, despesas: n.despesas.map(d => d.automatico ? { ...d, valor: calculado / 100 } : d) });
+  const resumo = demonstrativo({ ...n, despesas: n.despesas.map(d => d.automatico ? { ...d, valor: calculado / 100 } : d) });
+  const nome = opcoes(dados.parceiros)[n.parceiroId] || 'Executivo';
   const temImposto = n.despesas.some(d => d.categoria === 'impostos');
   const incluirDespesa = (automatico = false) => mudar({ despesas: [...n.despesas, {
     categoria: automatico ? 'impostos' : 'planta', pagador: n.parceiroId ? 'rateio' : 'empresa',
@@ -72,16 +73,25 @@ function Ficha({ n, set, dados }) {
     <Campo nome="Data de fechamento" tipo="date" required={n.status === 'fechado'} value={n.fechamento} onChange={fechamento => mudar({ fechamento })} />
     <Campo nome="Executivo comercial" required={false} options={{ '': 'Sem executivo', ...opcoes(dados.parceiros) }} disabled={n.despesas.some(d => d.status === 'pago' && d.pagador !== 'empresa')} value={n.parceiroId} onChange={parceiroId => mudar(parceiroId ? { parceiroId } : { parceiroId, percentual: 0, despesas: n.despesas.map(d => d.pagador === 'empresa' ? d : { ...d, pagador: 'empresa' }) })} />
     {n.parceiroId && <Campo nome="Executivo (%)" tipo="decimal" value={n.percentual} onChange={percentual => mudar({ percentual })} />}
-    <p>Empresa <strong>{Number((100 - Number(n.percentual)).toFixed(2))}%</strong> · Executivo <strong>{n.percentual || 0}%</strong></p>
+    <p>Divisão da receita bruta · Empresa <strong>{Number((100 - Number(n.percentual)).toFixed(2))}%</strong> · Executivo <strong>{n.percentual || 0}%</strong></p>
     <div className="neg-titulo"><h3>Receitas</h3><button type="button" className="btn btn-outline btn-sm" onClick={() => mudar({ receitas: [...n.receitas, { descricao: 'Comissão de ' + bases[n.tipo].toLowerCase(), metodo: 'percentual', data: hoje(), status: 'previsto' }] })}>+ Receita / parcela</button></div>
     {n.receitas.map((r,i) => lancamento(r,i,'receitas'))}
     <div className="neg-titulo"><h3>Despesas e impostos</h3><button type="button" className="btn btn-outline btn-sm" onClick={() => incluirDespesa()}>+ Despesa</button></div>
+    <Campo nome="Base do imposto" options={{ empresa: 'Receita da empresa', total: 'Receita total' }} value={n.baseImposto} onChange={baseImposto => mudar({ baseImposto })} />
+    <small>Base de cálculo: {moeda(baseTributavel(n))}. A divisão da receita não altera a comissão contratada.</small>
     <Campo nome="Alíquota (%)" tipo="decimal" value={n.aliquota} onChange={aliquota => mudar({ aliquota })} />
     <div className="field"><span>Imposto calculado</span><strong>{moeda(calculado)}</strong>
       {!temImposto && calculado > 0 && <button type="button" className="btn btn-outline btn-sm" onClick={() => incluirDespesa(true)}>Lançar imposto</button>}
     </div>
     {n.despesas.map((d,i) => lancamento(d,i,'despesas'))}
-    <section className="neg-resultado"><h3>Resultado do negócio</h3>{Object.entries(valores).map(([k,label]) => <div key={k}><span>{label}</span><strong>{moeda(resumo[k])}</strong></div>)}</section>
+    <section className="neg-resultado"><h3>Resultado do negócio</h3>
+      {temImposto && calculado !== resumo.total.impostos && <p role="status">Imposto lançado diferente do calculado. Confira o valor manual antes de salvar.</p>}
+      <p>A receita é dividida antes dos descontos. Cada despesa e imposto segue a opção “Quem paga”.</p>
+      {['total', 'empresa', ...(n.parceiroId ? ['executivo'] : [])].map(parte => <section key={parte}>
+        <h4>{parte === 'total' ? 'Negócio' : parte === 'empresa' ? 'Empresa' : 'Executivo comercial · ' + nome}</h4>
+        {['receita','impostos','despesas','lucro'].map(k => <div key={k}><span>{k === 'receita' ? 'Receita bruta' : k === 'lucro' && parte === 'executivo' ? 'Repasse líquido' : valores[k]}</span><strong>{moeda(resumo[parte][k])}</strong></div>)}
+      </section>)}
+    </section>
   </>;
 }
 
@@ -123,7 +133,7 @@ export default function Negocios({ abrirHistorico }) {
     { id: 'imovel', header: 'Imóvel', accessorFn: l => locais[l.n.imovelId] },
     { id: 'tipo', header: 'Tipo', accessorFn: l => tipos[l.n.tipo] },
     { id: 'status', header: 'Status', accessorFn: l => estados[l.n.status] },
-    ...['receita','despesas','impostos','lucro'].map(k => ({ id: k, header: valores[k], accessorFn: l => l[k]/100, cell: ({row}) => moeda(row.original[k]) })),
+    ...['receita','despesas','impostos','lucro','empresa','executivo'].map(k => ({ id: k, header: valores[k], accessorFn: l => l[k]/100, cell: ({row}) => moeda(row.original[k]) })),
   ];
   const novo = <button className="btn btn-primary" disabled={loading || !!(erro && !form && !taxas)} onClick={() => setForm({ ...padrao, aliquota: dados.taxas.locacao ?? 0 })}>Novo negócio</button>;
   return <div className="collection-page neg-page">

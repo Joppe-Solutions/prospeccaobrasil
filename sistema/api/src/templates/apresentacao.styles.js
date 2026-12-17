@@ -189,6 +189,6 @@ h3 { font:600 22px/1.2 var(--serif); margin:0 0 12px; }.details h3,.documents>.f
 .sheet:not(.details) .qr-visita img { display:block; width:78px; height:78px; margin:auto; }
 .sheet:not(.details) .contact:has(.qr-visita) h2 { font-size:21px; margin:0; }
 .linhas li.linha-util { position:relative; }
-.linhas li.linha-util::after { content:''; position:absolute; bottom:-3px; left:0; right:0; border-bottom:1px solid #ffffff65; }
-.painel .highlights .area-util { display:block; border-bottom:1px solid #ffffff65; padding-bottom:3px; }
+.linhas li.linha-util::after { content:''; position:absolute; bottom:-4px; left:0; right:0; border-bottom:2px solid #d5ad62; }
+.painel .highlights .area-util { display:block; border-bottom:2px solid #d5ad62; padding-bottom:3px; }
 `;

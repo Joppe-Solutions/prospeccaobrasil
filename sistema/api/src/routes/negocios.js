@@ -26,7 +26,7 @@ async function validar(b) {
   const parceiroId = b.parceiroId ? vinculo(b.parceiroId) : null;
   const percentual = numero(b.percentual, 100);
   if (!parceiroId && percentual) fail('Selecione o executivo para dividir o lucro.');
-  const n = { tipo, status, empresaId: vinculo(b.empresaId), imovelId: vinculo(b.imovelId), parceiroId, percentual,
+  const n = { tipo, status, baseImposto: opcao(b.baseImposto ?? "total", { total: 1, empresa: 1 }), empresaId: vinculo(b.empresaId), imovelId: vinculo(b.imovelId), parceiroId, percentual,
     aliquota: numero(b.aliquota, 100), fechamento: b.fechamento || status === 'fechado' ? data(b.fechamento) : null };
   if (![b.receitas, b.despesas].every(rows => Array.isArray(rows) && rows.length <= 500 && rows.every(v => v && typeof v === 'object'))) fail('Lista de lançamentos inválida.');
   n.receitas = b.receitas.map(r => {
