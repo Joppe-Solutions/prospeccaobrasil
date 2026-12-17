@@ -46,12 +46,12 @@ function App() {
         <Route index element={<Dashboard />} />
         <Route path="imoveis" element={<Imoveis />} />
         <Route path="terrenos" element={<Imoveis key="terrenos" terrenos />} />
-        <Route path="imoveis/novo" element={<ImovelWizard />} />
-        <Route path="terrenos/novo" element={<ImovelWizard terrenoInicial />} />
-        <Route path="imoveis/:id" element={<ImovelDetalhe />} />
-        <Route path="terrenos/:id" element={<ImovelDetalhe />} />
-        <Route path="imoveis/:id/editar" element={<ImovelWizard />} />
-        <Route path="terrenos/:id/editar" element={<ImovelWizard terrenoInicial />} />
+        <Route path="imoveis/novo/cadastro" element={<ImovelWizard key={location.pathname} />} />
+        <Route path="terrenos/novo/cadastro" element={<ImovelWizard key={location.pathname} terrenoInicial />} />
+        <Route path="imoveis/:codigo" element={<ImovelDetalhe key={location.pathname} />} />
+        <Route path="terrenos/:codigo" element={<ImovelDetalhe key={location.pathname} />} />
+        <Route path="imoveis/:codigo/editar" element={<ImovelWizard key={location.pathname} />} />
+        <Route path="terrenos/:codigo/editar" element={<ImovelWizard key={location.pathname} terrenoInicial />} />
         <Route path="demandas/*" element={<Navigate to="/" replace />} />
         {/* Módulos removidos: links antigos voltam ao início */}
         <Route path="diretrizes" element={<Navigate to="/" replace />} />
@@ -78,10 +78,10 @@ function App() {
       <Route path="*" element={<Navigate to="/" />} />
     </Routes>
     {background && <Routes>
-      <Route path="/imoveis/novo" element={<Private><ImovelWizard /></Private>} />
-      <Route path="/terrenos/novo" element={<Private><ImovelWizard terrenoInicial /></Private>} />
-      <Route path="/imoveis/:id/editar" element={<Private><ImovelWizard /></Private>} />
-      <Route path="/terrenos/:id/editar" element={<Private><ImovelWizard terrenoInicial /></Private>} />
+      <Route path="/imoveis/novo/cadastro" element={<Private><ImovelWizard key={location.pathname} /></Private>} />
+      <Route path="/terrenos/novo/cadastro" element={<Private><ImovelWizard key={location.pathname} terrenoInicial /></Private>} />
+      <Route path="/imoveis/:codigo/editar" element={<Private><ImovelWizard key={location.pathname} /></Private>} />
+      <Route path="/terrenos/:codigo/editar" element={<Private><ImovelWizard key={location.pathname} terrenoInicial /></Private>} />
       <Route path="/empresas/nova" element={<Private><EmpresaWizard /></Private>} />
       <Route path="/empresas/:id/editar" element={<Private><EmpresaWizard /></Private>} />
     </Routes>}

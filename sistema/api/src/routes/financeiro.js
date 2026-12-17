@@ -18,7 +18,7 @@ module.exports = (prisma) => {
     const despesas = await prisma.imovelDespesa.findMany({
       orderBy: [{ data: 'desc' }, { criadoEm: 'desc' }],
       include: {
-        imovel: { select: { id: true, codigo: true, endereco: true, numero: true, bairro: true, cidade: true } },
+        imovel: { select: { id: true, categoria: true, codigo: true, endereco: true, numero: true, bairro: true, cidade: true } },
       },
     });
     // Soma em centavos inteiros para precisão monetária; estornadas não entram nos totais
@@ -107,7 +107,7 @@ module.exports = (prisma) => {
       if (ate) { const d = parseDataCivil(ate); if (d == null) return res.status(400).json({ error: 'ate inválido' }); where.vencimento.lte = d; }
     }
     const include = {
-      imovel: { select: { id: true, codigo: true, titulo: true } },
+      imovel: { select: { id: true, categoria: true, codigo: true, titulo: true } },
       empresa: { select: { id: true, nome: true } },
       oportunidade: { select: { id: true, etapa: true } },
       criadoPor: { select: { id: true, nome: true } },
@@ -248,7 +248,7 @@ module.exports = (prisma) => {
   // Resumo: previsto x realizado, por tipo e por imóvel
   r.get('/resumo', asyncHandler(async (req, res) => {
     const todos = await prisma.lancamento.findMany({
-      include: { imovel: { select: { id: true, codigo: true, titulo: true } } },
+      include: { imovel: { select: { id: true, categoria: true, codigo: true, titulo: true } } },
     });
     const ativos = todos.filter((l) => l.status !== 'estornado');
     const soma = (arr) => arr.reduce((s, l) => s + toCents(l.status === 'pago' ? (l.valorPago ?? l.valor) : l.valor), 0) / 100;

@@ -1,3 +1,4 @@
+const { chave } = require('../lib/ativos');
 const express = require('express');
 const { custoTotal } = require('../services/inteligencia');
 const asyncHandler = require('../middleware/async');
@@ -5,7 +6,7 @@ const { DOC_PUBLICOS } = require('../lib/publicDocs');
 
 const CAMPOS_PUBLICOS = [
   'id', 'codigo', 'titulo', 'tipo', 'categoria', 'status', 'endereco', 'numero', 'complemento',
-  'bairro', 'cidade', 'uf', 'cep', 'latitude', 'longitude', 'areaTotal', 'areaUtil', 'pisoAreaVenda',
+  'bairro', 'cidade', 'uf', 'cep', 'latitude', 'longitude', 'areaTotal', 'areaUtil', 'profundidade', 'perimetro', 'areaRecuo', 'pisoAreaVenda',
   'jirau', 'mezanino', 'peDireito', 'frenteImovel', 'vagas', 'acessibilidade', 'cdu', 'aluguel',
   'condominio', 'iptu', 'precoVenda', 'periodoContrato', 'googleMapsUrl', 'descricao', 'atualizadoEm',
 ];
@@ -30,9 +31,9 @@ module.exports = (prisma) => {
   const r = express.Router();
 
   // Dados públicos do imóvel para a página de apresentação
-  r.get('/imoveis/:id', asyncHandler(async (req, res) => {
+  r.get('/:grupo(imoveis|terrenos)/:codigo', asyncHandler(async (req, res) => {
     const i = await prisma.imovel.findUnique({
-      where: { id: +req.params.id },
+      where: chave(req.params.grupo, req.params.codigo),
       include: {
         fotos: { orderBy: [{ principal: 'desc' }, { ordem: 'asc' }] },
         areas: { orderBy: { ordem: 'asc' } },

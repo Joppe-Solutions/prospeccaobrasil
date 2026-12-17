@@ -7,3 +7,16 @@
 .neg-resultado div { padding:8px 0; }
 .neg-resultado div:nth-child(5) { border-top:1px solid currentColor; color:var(--wt-primary); font-weight:700; }
 @media(max-width:600px){.neg-linha{grid-template-columns:1fr}}
+.table-filters .neg-mes { flex: 0 1 210px; min-width: 190px; }
+@media (max-width: 640px) {
+  .table-filters .neg-mes { flex: 1 1 100%; min-width: 0; }
+}
+.neg-mes { position: relative; }
+.neg-mes > span { position: absolute; z-index: 1; background: var(--wt-field); right: 44px; left: 18px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: var(--wt-text-sm); }
+.neg-mes:focus-within > span { display: none; }
+.neg-page .wt-page-header-action { max-width: 100%; }
+.neg-page .page-actions { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+@media (max-width: 1100px) {
+  .neg-page .wt-page-header { flex-direction: column; align-items: stretch; }
+  .neg-page .wt-page-header-action { align-self: stretch; }
+}

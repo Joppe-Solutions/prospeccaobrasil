@@ -1,3 +1,4 @@
+import { caminhoAtivo } from '../lib/ativos';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowsClockwise, Brain, CheckCircle, FileText, MapPin, Sparkle, UsersThree, Warning } from '@phosphor-icons/react';
@@ -27,7 +28,7 @@ export default function Inteligencia() {
   const load = useCallback(async () => {
     setError('');
     try {
-      const [i, a] = await Promise.all([api('/imoveis'), api('/inteligencia')]);
+      const [i, a] = await Promise.all([api('/ativos'), api('/inteligencia')]);
       setImoveis(i); setAnalises(a);
     } catch (e) { setError(e.message); } finally { setLoading(false); }
   }, []);
@@ -35,7 +36,7 @@ export default function Inteligencia() {
 
   async function gerar(imovel) {
     setGerando(imovel.id); setError('');
-    try { await api(`/imoveis/${imovel.id}/analise`, { method: 'POST' }); await load(); }
+    try { await api(`${caminhoAtivo(imovel)}/analise`, { method: 'POST' }); await load(); }
     catch (e) { setError(e.message); } finally { setGerando(null); }
   }
 
@@ -50,7 +51,7 @@ export default function Inteligencia() {
 
   const columns = useMemo(() => [
     { id: 'imovel', header: 'Imóvel', accessorFn: i => `${i.codigo} ${i.titulo || ''} ${i.endereco} ${i.bairro || ''} ${i.cidade}`, cell: ({ row: { original: i } }) => (
-      <Link className="collection-cell-stack collection-title-link" to={`/imoveis/${i.id}`}>
+      <Link className="collection-cell-stack collection-title-link" to={caminhoAtivo(i)}>
         <span className="collection-code">{i.codigo}</span>
         <strong>{i.titulo || `${i.endereco}${i.numero ? `, ${i.numero}` : ''}`}</strong>
         <small>{[i.bairro, i.cidade, i.uf].filter(Boolean).join(' · ')}</small>

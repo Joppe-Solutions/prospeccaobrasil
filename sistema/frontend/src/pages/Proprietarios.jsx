@@ -1,3 +1,4 @@
+import { mascararDocumento } from '../lib/numeros';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Selecao from '../components/Selecao';
 import { ArrowRight, Buildings, EnvelopeSimple, IdentificationCard, Phone, Plus, Trash, User, UsersThree } from '@phosphor-icons/react';
@@ -11,6 +12,7 @@ import './collections.css';
 
 const TIPOS = { pf: 'Pessoa física', pj: 'Pessoa jurídica' };
 const PAPEIS = { proprietario: 'Proprietário', operador: 'Operador do ponto' };
+const formatar = p => mascararDocumento(p.documento || '', p.tipoPessoa === 'pj' ? 'juridica' : 'fisica');
 const EMPTY = { papel: 'proprietario', marca: '', tipoPessoa: 'pf', nome: '', documento: '', empresaId: null, empresaNome: '', telefone: '', email: '', cidade: '', uf: '', observacoes: '', status: 'ativo' };
 const empresaDe = p => p.empresa?.nome || p.empresaNome || '';
 
@@ -38,7 +40,7 @@ export default function Proprietarios() {
   }
   function openEdit(p) {
     setForm({
-      papel: p.papel || 'proprietario', marca: p.marca || '', tipoPessoa: p.tipoPessoa || 'pf', nome: p.nome || '', documento: p.documento || '',
+      papel: p.papel || 'proprietario', marca: p.marca || '', tipoPessoa: p.tipoPessoa || 'pf', nome: p.nome || '', documento: formatar(p),
       empresaId: p.empresaId ?? null, empresaNome: empresaDe(p),
       telefone: p.telefone || '', email: p.email || '', cidade: p.cidade || '', uf: p.uf || '',
       observacoes: p.observacoes || '', status: p.status || 'ativo',
@@ -79,7 +81,7 @@ export default function Proprietarios() {
         </span>
       </div>
     ) },
-    { accessorKey: 'documento', header: 'Documento', cell: ({ getValue }) => getValue() ? <span className="collection-contact"><IdentificationCard size={16} />{getValue()}</span> : <span className="muted">—</span> },
+    { id: 'documento', header: 'CPF/CNPJ', accessorFn: formatar, cell: ({ getValue }) => getValue() ? <span className="collection-contact"><IdentificationCard size={16} />{getValue()}</span> : <span className="muted">—</span> },
     { id: 'contato', header: 'Contato', accessorFn: p => `${p.telefone || ''} ${p.email || ''}`, cell: ({ row }) => (
       <span className="collection-cell-stack">
         {row.original.telefone ? <span className="collection-contact"><Phone size={16} />{row.original.telefone}</span> : null}
@@ -103,7 +105,7 @@ export default function Proprietarios() {
   return <div className="collection-page">
     <PageHeader
       eyebrow="Relacionamentos"
-      title="Proprietários e operadores"
+      title="Proprietários e Operadores"
       description="Donos dos imóveis e operadores de pontos comerciais (passagem de ponto)."
       actions={<button className="btn btn-gold" onClick={openCreate}><Plus size={18} weight="bold" /> Novo cadastro</button>}
     />
@@ -119,7 +121,7 @@ export default function Proprietarios() {
       </div>
       <DataTable
         columns={columns} data={filtered} loading={loading} error={error}
-        searchPlaceholder="Buscar nome, empresa, documento ou cidade..." exportName="proprietarios.csv"
+        searchPlaceholder="Buscar nome, empresa, CPF/CNPJ ou cidade..." exportName="proprietarios.csv"
         emptyAction={<button className="btn btn-primary btn-sm" onClick={openCreate}><Plus size={16} /> Novo cadastro</button>} emptyTitle="Nenhum proprietário encontrado" emptyDescription="Cadastre PF ou PJ donos dos imóveis."
         toolbar={<>
           <Selecao aria-label="Filtrar papel" value={papel} onChange={e => setPapel(e.target.value)}><option value="">Todos os papéis</option><option value="proprietario">Proprietários</option><option value="operador">Operadores</option></Selecao>
@@ -141,9 +143,9 @@ export default function Proprietarios() {
         {formError && <div className="alert error" role="alert">{formError}</div>}
         <div className="field"><label htmlFor="prop-papel">Papel</label><Selecao id="prop-papel" value={form.papel} onChange={e => setForm({ ...form, papel: e.target.value })}><option value="proprietario">Proprietário</option><option value="operador">Operador do ponto</option></Selecao></div>
         {form.papel === 'operador' && <div className="field"><label htmlFor="prop-marca">Marca / bandeira</label><input id="prop-marca" value={form.marca} onChange={e => setForm({ ...form, marca: e.target.value })} /></div>}
-        <div className="field"><label htmlFor="prop-tipo">Tipo de pessoa</label><Selecao id="prop-tipo" value={form.tipoPessoa} onChange={e => setForm({ ...form, tipoPessoa: e.target.value })}><option value="pf">Pessoa física</option><option value="pj">Pessoa jurídica</option></Selecao></div>
+        <div className="field"><label htmlFor="prop-tipo">Tipo de pessoa</label><Selecao id="prop-tipo" value={form.tipoPessoa} onChange={e => setForm({ ...form, tipoPessoa: e.target.value, documento: '' })}><option value="pf">Pessoa física</option><option value="pj">Pessoa jurídica</option></Selecao></div>
         <div className="field"><label htmlFor="prop-nome">Nome <span className="required">*</span></label><input id="prop-nome" required value={form.nome} onChange={e => setForm({ ...form, nome: e.target.value })} placeholder={form.tipoPessoa === 'pj' ? 'Razão social' : 'Nome completo'} /></div>
-        <div className="field"><label htmlFor="prop-doc">{form.tipoPessoa === 'pj' ? 'CNPJ' : 'CPF'}</label><input id="prop-doc" value={form.documento} onChange={e => setForm({ ...form, documento: e.target.value })} /></div>
+        <div className="field"><label htmlFor="prop-doc">CPF/CNPJ</label><input id="prop-doc" inputMode="numeric" value={form.documento} onChange={e => setForm({ ...form, documento: formatar({ ...form, documento: e.target.value }) })} /></div>
         {form.tipoPessoa === 'pj' && <EmpresaVinculo id="prop-empresa" empresaId={form.empresaId} empresaNome={form.empresaNome} onChange={v => setForm({ ...form, ...v })} />}
         <div className="field"><label htmlFor="prop-tel">Telefone</label><input id="prop-tel" value={form.telefone} onChange={e => setForm({ ...form, telefone: e.target.value })} /></div>
         <div className="field"><label htmlFor="prop-email">E-mail</label><input id="prop-email" type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></div>

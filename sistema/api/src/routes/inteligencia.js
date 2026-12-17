@@ -21,14 +21,14 @@ module.exports = (prisma) => {
     await paginate(req, res, prisma.analiseMercado, {
       where,
       orderBy: { criadoEm: 'desc' },
-      include: { imovel: { select: { id: true, codigo: true, titulo: true, endereco: true, cidade: true, uf: true, status: true } } },
+      include: { imovel: { select: { id: true, categoria: true, codigo: true, titulo: true, endereco: true, cidade: true, uf: true, status: true } } },
     });
   }));
 
   r.get('/:id', asyncHandler(async (req, res) => {
     const a = await prisma.analiseMercado.findUnique({
       where: { id: +req.params.id },
-      include: { imovel: { select: { id: true, codigo: true, titulo: true, endereco: true, cidade: true, uf: true } } },
+      include: { imovel: { select: { id: true, categoria: true, codigo: true, titulo: true, endereco: true, cidade: true, uf: true } } },
     });
     if (!a) return res.status(404).json({ error: 'Análise não encontrada' });
     res.json({ ...a, conteudo: a.conteudoJson ? JSON.parse(a.conteudoJson) : null });

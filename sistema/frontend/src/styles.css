@@ -81,7 +81,7 @@ a.kpi:hover { border-color: var(--line-strong); }
   width: 100%; min-height: 40px; padding: 8px 16px; border: 2px solid transparent; border-radius: var(--wt-field-radius); background: var(--wt-field); color: var(--wt-text); font: inherit; font-size: var(--wt-text-sm); outline: none; box-shadow: none; transition: all var(--wt-duration-fast) var(--wt-easing-default);
 }
 .field input::placeholder, .field textarea::placeholder, .wz-field input::placeholder, .wz-field textarea::placeholder { color: var(--wt-text-muted); }
-.field input:focus, .field textarea:focus, .wz-field input:focus, .wz-field textarea:focus, .business-form input:focus, .business-form textarea:focus, .glossary-tools input:focus, .bench-intro input:focus, .empresa-vinculo-nome:focus { background: var(--wt-surface); border-color: var(--wt-border-focus); box-shadow: none; outline: none; }
+.lead-atividade .field input:focus, .table-filters .neg-mes input:focus, .field input:focus, .field textarea:focus, .wz-field input:focus, .wz-field textarea:focus, .business-form input:focus, .business-form textarea:focus, .glossary-tools input:focus, .bench-intro input:focus, .empresa-vinculo-nome:focus { background: var(--wt-surface); border-color: var(--wt-border-focus); box-shadow: none; outline: none; }
 .field input:user-invalid, .field textarea:user-invalid, .wz-field input:user-invalid, .wz-field textarea:user-invalid { border-color: var(--wt-error); }
 .field textarea, .wz-field textarea { resize: vertical; min-height: 88px; line-height: 1.6; padding-top: 10px; }
 .field input[type="file"], .wz-field input[type="file"] { padding: 7px 12px; font-size: var(--fs-sm); }
@@ -282,4 +282,10 @@ form.collection-modal-form > :not(.field), form.collection-modal-form > .field:h
   .dashboard-welcome { min-height: 0; padding: 24px 22px; }
   .dashboard-welcome > img, .welcome-caption { display: none; }
   .match-clientes li { grid-template-columns: 1fr; }
+}
+
+.sidebar__secao-itens .sidebar__sub-link .sidebar__label {
+  white-space: normal;
+  line-height: 1.25;
+  padding-block: 3px;
 }

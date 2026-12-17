@@ -52,7 +52,7 @@ export default function MapaPonto({ form, ponto, onPonto }) {
     setBuscando(true); setAviso('');
     try {
       const q = new URLSearchParams({ endereco: form.endereco || '', numero: form.numero || '', bairro: form.bairro || '', cidade: form.cidade || '', uf: form.uf || '' });
-      const geo = await api(`/imoveis/localizar?${q}`);
+      const geo = await api(`/imoveis/mapa/localizar?${q}`);
       const latlng = L.latLng(geo.lat, geo.lon);
       colocar(latlng, true);
       mapa.current.setView(latlng, geo.precisao === 'rua' ? 17 : 18);

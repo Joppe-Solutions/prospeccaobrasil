@@ -1,3 +1,4 @@
+import { caminhoAtivo } from '../lib/ativos';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Brain, Buildings, Camera, CheckCircle, Handshake, MapPin, Plus, UsersThree } from '@phosphor-icons/react';
@@ -15,10 +16,10 @@ export default function Dashboard() {
   const load = () => { setError(''); api('/dashboard').then(setD).catch(e => setError(e.message)); };
   useEffect(load, []);
   const columns = useMemo(() => [
-    { id: 'imovel', header: 'Imóvel', accessorFn: i => `${i.codigo} ${i.endereco} ${i.bairro}`, cell: ({ row: { original: i } }) => <div className="property-cell"><span className="property-thumbnail">{i.fotos?.[0] ? <img src={`/uploads/${i.fotos[0].arquivo}`} alt="" /> : <Buildings size={23} weight="duotone" />}</span><div><Link to={`/imoveis/${i.id}`}>{endereco(i)}</Link><span>{i.codigo}<i />{i.bairro || i.cidade}</span></div></div> },
+    { id: 'imovel', header: 'Imóvel', accessorFn: i => `${i.codigo} ${i.endereco} ${i.bairro}`, cell: ({ row: { original: i } }) => <div className="property-cell"><span className="property-thumbnail">{i.fotos?.[0] ? <img src={`/uploads/${i.fotos[0].arquivo}`} alt="" /> : <Buildings size={23} weight="duotone" />}</span><div><Link to={caminhoAtivo(i)}>{endereco(i)}</Link><span>{i.codigo}<i />{i.bairro || i.cidade}</span></div></div> },
     { id: 'valor', header: 'Valor', accessorFn: i => i.tipo === 'venda' ? Number(i.precoVenda) : [i.aluguel, i.condominio, i.iptu].reduce((a,b) => a + (Number(b) || 0), 0), cell: ({ getValue, row }) => <div className="value-cell"><strong>{fmtMoney(getValue())}</strong><span>{row.original.tipo === 'venda' ? 'Venda' : 'Custo mensal'}</span></div> },
     { accessorKey: 'status', header: 'Status', cell: ({ getValue }) => <StatusBadge status={getValue()} /> },
-    { id: 'actions', header: '', enableHiding: false, cell: ({ row }) => <Link className="row-link" to={`/imoveis/${row.original.id}`} aria-label={`Abrir imóvel ${row.original.codigo}`}><ArrowUpRight size={18} /></Link> },
+    { id: 'actions', header: '', enableHiding: false, cell: ({ row }) => <Link className="row-link" to={caminhoAtivo(row.original)} aria-label={`Abrir imóvel ${row.original.codigo}`}><ArrowUpRight size={18} /></Link> },
   ], []);
   const name = getUser()?.nome?.split(' ')[0] || 'equipe';
   const pendencias = d ? [
@@ -26,7 +27,7 @@ export default function Dashboard() {
     { icon: Brain, titulo: 'Disponíveis sem análise de mercado', texto: 'O relatório de inteligência ainda não foi gerado.', itens: d.pendencias.semAnalise },
   ].filter(p => p.itens.length) : [];
 
-  return <><PageHeader eyebrow="Painel de controle" title={`Bem-vindo, ${name}`} description="O que pede atenção hoje e como está o portfólio." actions={<Link className="btn btn-primary" to="/imoveis/novo" state={{ backgroundLocation: location }}><Plus size={18} />Novo imóvel</Link>} />
+  return <><PageHeader eyebrow="Painel de controle" title={`Bem-vindo, ${name}`} description="O que pede atenção hoje e como está o portfólio." actions={<Link className="btn btn-primary" to="/imoveis/novo/cadastro" state={{ backgroundLocation: location }}><Plus size={18} />Novo imóvel</Link>} />
     {error ? <div className="alert error" role="alert">{error}<button className="btn btn-ghost btn-sm" onClick={load}>Tentar novamente</button></div> : !d ? <LoadingState /> : <>
     <div className="cards dashboard-kpis">{[
       { label: 'Imóveis no portfólio', value: d.imoveis, detail: 'Patrimônio em perspectiva', icon: Buildings, to: '/imoveis', color: 'green' },
@@ -55,7 +56,7 @@ export default function Dashboard() {
           <div className="panel-head"><div><h2>Pendências do portfólio</h2><p>O que falta para os imóveis disponíveis serem apresentados completos.</p></div></div>
           {pendencias.length ? pendencias.map(({ icon: Icon, titulo, texto, itens }) => <div className="pending-group" key={titulo}>
             <div className="pending-head"><span className="collection-stat-icon"><Icon size={18} /></span><div><strong>{titulo}</strong><small>{texto}</small></div><span className="pending-count">{itens.length}</span></div>
-            <ul className="pending-list">{itens.map(i => <li key={i.id}><Link to={`/imoveis/${i.id}`}><span className="collection-code">{i.codigo}</span>{endereco(i)}</Link><small>{i.bairro}</small></li>)}</ul>
+            <ul className="pending-list">{itens.map(i => <li key={i.id}><Link to={caminhoAtivo(i)}><span className="collection-code">{i.codigo}</span>{endereco(i)}</Link><small>{i.bairro}</small></li>)}</ul>
           </div>) : <EmptyState icon={CheckCircle} title="Tudo em dia" description="Todos os imóveis disponíveis têm foto e análise de mercado." />}
         </section>
       </div>

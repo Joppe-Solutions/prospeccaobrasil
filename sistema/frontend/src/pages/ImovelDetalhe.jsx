@@ -1,3 +1,4 @@
+import { caminhoAtivo, categorias as CATEGORIAS, ehTerreno } from '../lib/ativos';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import Selecao from '../components/Selecao';
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
@@ -12,17 +13,18 @@ import { PageHeader } from '../components/UI';
 import { avisar } from '../lib/avisos';
 import './documentos.css';
 
-const DOC_TIPOS = [['planta', 'Planta (PDF)'], ['dwg', 'Planta (DWG)'], ['inteligencia', 'Inteligência de mercado'], ['pre_analise', 'Pré-análise'], ['rgi', 'RGI / Habite-se'], ['avcb', 'AVCB'], ['convencao', 'Convenção Cond.'], ['regimento', 'Regimento'], ['iptu_doc', 'IPTU'], ['doc_locatario', 'Documentação do locatário'], ['outro', 'Outro']];
+const DOC_TIPOS = [['planta', 'Planta (PDF)'], ['dwg', 'Planta (DWG)'], ['inteligencia', 'Inteligência de mercado'], ['pre_analise', 'Pré-Análise'], ['rgi', 'RGI / Habite-se'], ['avcb', 'AVCB'], ['convencao', 'Convenção Cond.'], ['regimento', 'Regimento'], ['iptu_doc', 'IPTU'], ['doc_locatario', 'Documentação do locatário'], ['outro', 'Outro']];
 const DOC_PADRAO = [['planta', 'Planta'], ['inteligencia', 'Inteligência de mercado'], ['rgi', 'RGI'], ['avcb', 'AVCB'], ['convencao', 'Condomínio'], ['iptu_doc', 'IPTU']];
 const ETAPAS = { apresentado: 'Apresentado', visita: 'Visita', proposta: 'Proposta', negociacao: 'Negociação', fechado: 'Fechado', perdido: 'Perdido' };
-const CATEGORIAS = { loja: 'Loja', predio: 'Prédio', terreno: 'Terreno', outro: 'Outro' };
 
 const MODALIDADE_PADRAO = { venda: 'venda_ativo', passagem_ponto: 'passagem_ponto' };
 
 export default function ImovelDetalhe() {
   const arquivoToken = useArquivoToken();
   const location = useLocation();
-  const { id } = useParams();
+  const { codigo } = useParams();
+  const base = location.pathname.startsWith('/terrenos/') ? '/terrenos' : '/imoveis';
+  const caminho = base + '/' + encodeURIComponent(codigo);
   const [i, setI] = useState(null);
   const [empresas, setEmpresas] = useState([]);
   const [modalidade, setModalidade] = useState('');
@@ -39,28 +41,28 @@ export default function ImovelDetalhe() {
   const [enviando, setEnviando] = useState(false);
   const docFileRef = useRef();
 
-  const load = () => api(`/imoveis/${id}`).then(setI).catch((e) => { setI(null); setLoadError(e.message); });
+  const load = () => api(caminho).then(setI).catch((e) => { setI(null); setLoadError(e.status === 404 ? '404 · Registro não encontrado' : e.message); });
   useEffect(() => {
     setLoadError('');
     load();
     api('/empresas').then(setEmpresas).catch(() => setEmpresas([]));
-  }, [id]);
+  }, [caminho]);
   const flash = (m) => avisar(m);
   const [estorno, setEstorno] = useState(null); // despesa a estornar
   const nav = useNavigate();
   const [excluir, setExcluir] = useState(null); // null | { erro, ocupado }
 
-  if (loadError) return <div className="empty">Erro ao carregar: {loadError}</div>;
+  if (loadError) return <div className="empty">{loadError} <Link to={base}>Voltar à lista</Link></div>;
   if (!i) return <div className="empty">Carregando…</div>;
   const isAdmin = getUser()?.role === 'admin';
   async function confirmarExclusao() {
     setExcluir({ ocupado: true });
-    try { await api(`/imoveis/${id}`, { method: 'DELETE' }); nav(i.categoria === 'terreno' ? '/terrenos' : '/imoveis', { replace: true }); }
+    try { await api(caminho, { method: 'DELETE' }); nav(ehTerreno(i.categoria) ? '/terrenos' : '/imoveis', { replace: true }); }
     catch (e) { setExcluir({ erro: e.message }); }
   }
   async function arquivar() {
     setExcluir({ ocupado: true });
-    try { await api(`/imoveis/${id}`, { method: 'PUT', body: JSON.stringify({ status: 'inativo' }) }); setExcluir(null); await load(); flash('Imóvel marcado como inativo'); }
+    try { await api(caminho, { method: 'PUT', body: JSON.stringify({ status: 'inativo' }) }); setExcluir(null); await load(); flash('Imóvel marcado como inativo'); }
     catch (e) { setExcluir({ erro: e.message }); }
   }
   const custo = [i.aluguel, i.condominio, i.iptu].map(Number).filter(Boolean).reduce((a, b) => a + b, 0);
@@ -70,10 +72,10 @@ export default function ImovelDetalhe() {
 
   async function uploadFotos(files) {
     setEnviando(true);
-    try { await enviarFotos(id, files); await load(); flash('Fotos enviadas'); }
+    try { await enviarFotos(caminho, files); await load(); flash('Fotos enviadas'); }
     catch (e) { flash(e.message || 'Falha ao enviar fotos'); } finally { setEnviando(false); }
   }
-  const acaoFoto = (key, acao) => api(`/imoveis/${id}/fotos/${key}${acao === 'capa' ? '/principal' : ''}`, { method: acao === 'capa' ? 'POST' : 'DELETE' })
+  const acaoFoto = (key, acao) => api(`${caminho}/fotos/${key}${acao === 'capa' ? '/principal' : ''}`, { method: acao === 'capa' ? 'POST' : 'DELETE' })
     .then(load).catch(e => flash(e.message || 'Não foi possível atualizar a foto'));
   async function addDoc(e) {
     e.preventDefault();
@@ -81,7 +83,7 @@ export default function ImovelDetalhe() {
     fd.append('tipo', docTipo); fd.append('nome', docNome); fd.append('url', docUrl);
     if (docFileRef.current.files[0]) fd.append('arquivo', docFileRef.current.files[0]);
     try {
-      const res = await fetch(`/api/imoveis/${id}/documentos`, { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: fd });
+      const res = await fetch(`/api${caminho}/documentos`, { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: fd });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) return flash(json.error || 'Falha ao adicionar documento');
       setDocNome(''); setDocUrl(''); docFileRef.current.value = '';
@@ -95,26 +97,26 @@ export default function ImovelDetalhe() {
     setI(atual => ({ ...atual, documentos: docs }));
     setOrdenando(true);
     try {
-      await api(`/imoveis/${id}/documentos/ordem`, { method: 'PUT', body: JSON.stringify({ ids: docs.map(d => d.id) }) });
+      await api(`${caminho}/documentos/ordem`, { method: 'PUT', body: JSON.stringify({ ids: docs.map(d => d.id) }) });
       flash('Ordem dos documentos salva');
     } catch (e) { await load(); flash(e.message || 'Não foi possível salvar a ordem'); }
     finally { setOrdenando(false); }
   }
   async function renomearDoc(e) {
     e.preventDefault();
-    try { await api(`/imoveis/${id}/documentos/${editDoc.id}`, { method: 'PATCH', body: JSON.stringify({ nome: editDoc.nome }) }); setEditDoc(null); await load(); flash('Documento renomeado'); } catch (e) { flash(e.message); }
+    try { await api(`${caminho}/documentos/${editDoc.id}`, { method: 'PATCH', body: JSON.stringify({ nome: editDoc.nome }) }); setEditDoc(null); await load(); flash('Documento renomeado'); } catch (e) { flash(e.message); }
   }
   async function gerarIA() {
     setGerando(true);
     try {
-      await api(`/imoveis/${id}/analise`, { method: 'POST' });
+      await api(`${caminho}/analise`, { method: 'POST' });
       await load(); flash('Análise gerada');
     } catch (e) { flash(e.message || 'Falha ao gerar análise'); } finally { setGerando(false); }
   }
   async function addOportunidade(empresaId = empSel) {
     if (!empresaId) return;
     try {
-      await api('/oportunidades', { method: 'POST', body: JSON.stringify({ imovelId: +id, empresaId: +empresaId, modalidade: modalidade || MODALIDADE_PADRAO[i.tipo] || 'locacao_direta' }) });
+      await api('/oportunidades', { method: 'POST', body: JSON.stringify({ imovelId: i.id, empresaId: +empresaId, modalidade: modalidade || MODALIDADE_PADRAO[i.tipo] || 'locacao_direta' }) });
       setEmpSel(''); setModalidade(''); load(); flash('Apresentação registrada em Ações das operações');
     } catch (e) { flash(e.message || 'Falha ao registrar apresentação'); }
   }
@@ -122,7 +124,7 @@ export default function ImovelDetalhe() {
     e.preventDefault();
     if (!despesaForm.descricao || !despesaForm.valor) return;
     try {
-      await api(`/imoveis/${id}/despesas`, { method: 'POST', body: JSON.stringify(despesaForm) });
+      await api(`${caminho}/despesas`, { method: 'POST', body: JSON.stringify(despesaForm) });
       setDespesaForm({ descricao: '', valor: '', data: '' });
       load(); flash('Despesa adicionada');
     } catch (e) { flash(e.message || 'Falha ao adicionar despesa'); }
@@ -130,20 +132,20 @@ export default function ImovelDetalhe() {
   async function estornarDespesa(despesaId, motivo) {
     setEstorno(null);
     try {
-      await api(`/imoveis/${id}/despesas/${despesaId}/estornar`, { method: 'POST', body: JSON.stringify({ motivo }) });
+      await api(`${caminho}/despesas/${despesaId}/estornar`, { method: 'POST', body: JSON.stringify({ motivo }) });
       load(); flash('Despesa estornada');
     } catch (e) { flash(e.message || 'Falha ao estornar despesa'); }
   }
   async function copiarLink(caminho = '', aviso = 'Link público copiado') {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/apresentacao/${i.id}${caminho}`);
+      await navigator.clipboard.writeText(`${window.location.origin}/apresentacao${caminhoAtivo(i)}${caminho}`);
       flash(aviso);
     } catch { flash('Não foi possível copiar o link'); }
   }
   const mapa = mapsUrl(i);
   const m2 = v => fmtNum(v, 'm²');
   const dimensoes = [
-    ...(i.categoria === 'terreno' ? [['Área total do terreno', m2(i.areaTotal)], ['Perímetro', fmtNum(i.perimetro, 'm')], ['Área de recuo', m2(i.areaRecuo)]] : [['Área Bruta Locável (ABL)', m2(i.areaTotal)], ['Área útil', m2(i.areaUtil)]]),
+    ...(ehTerreno(i.categoria) ? [['Área total do terreno', m2(i.areaTotal)], ['Profundidade do terreno', fmtNum(i.profundidade, 'm')], ...(i.categoria === 'terreno_galpao' ? [['Área útil', m2(i.areaUtil)]] : []), ['Perímetro', fmtNum(i.perimetro, 'm')], ['Área de recuo', m2(i.areaRecuo)]] : [['Área Bruta Locável (ABL)', m2(i.areaTotal)], ['Área útil', m2(i.areaUtil)]]),
     ...(i.areas || []).map(a => [a.nome, m2(a.area)]),
     ['Pé direito', fmtNum(i.peDireito, 'mts')], ['Frente', fmtNum(i.frenteImovel, 'mts')], ['Vagas', fmtNum(i.vagas)],
     ['Acessibilidade', i.acessibilidade || '—'], ['Infraestrutura', i.infraestrutura || '—'], ['Restrições de uso', i.restricoesUso || '—'],
@@ -168,10 +170,10 @@ export default function ImovelDetalhe() {
         </div>
       </Modal>}
       <PageHeader title={`${i.codigo} — ${i.endereco}${i.numero ? `, ${i.numero}` : ''}`} actions={<div className="page-actions">
-          <a className="btn btn-primary" href={`/apresentacao/${i.id}`} target="_blank" rel="noopener">Apresentação</a>
-          <a className="btn btn-ghost" href={`/apresentacao/${i.id}/pdf`} target="_blank" rel="noopener">PDF</a>
+          <a className="btn btn-primary" href={`/apresentacao${caminhoAtivo(i)}`} target="_blank" rel="noopener">Apresentação</a>
+          <a className="btn btn-ghost" href={`/apresentacao${caminhoAtivo(i)}/pdf`} target="_blank" rel="noopener">PDF</a>
           <button className="btn btn-ghost" onClick={() => copiarLink()}>Copiar link</button>
-          <Link className="btn btn-ghost" to={`/${i.categoria === 'terreno' ? 'terrenos' : 'imoveis'}/${i.id}/editar`} state={{ backgroundLocation: location }}>Editar</Link>
+          <Link className="btn btn-ghost" to={`${caminhoAtivo(i)}/editar`} state={{ backgroundLocation: location }}>Editar</Link>
           {isAdmin && <button className="btn btn-ghost collection-delete" onClick={() => setExcluir({})}>Excluir</button>}
       </div>} />
 
@@ -187,7 +189,7 @@ export default function ImovelDetalhe() {
             {i.periodoContrato && <span className="badge negociacao">{i.periodoContrato}</span>}
           </div>
           <dl className="detail-summary">
-            <div><dt>{i.categoria === 'terreno' ? 'Área total' : 'ABL'}</dt><dd>{fmtNum(i.areaTotal, 'm²')}</dd></div>
+            <div><dt>{ehTerreno(i.categoria) ? 'Área total' : 'ABL'}</dt><dd>{fmtNum(i.areaTotal, 'm²')}</dd></div>
             <div><dt>Custo mensal total</dt><dd>{fmtMoney(custo)}</dd></div>
             {i.tipo === 'venda' && <div><dt>Venda</dt><dd>{fmtMoney(i.precoVenda)}</dd></div>}
           </dl>
@@ -251,7 +253,7 @@ export default function ImovelDetalhe() {
         <div className="panel-head">
           <h2>Fotos</h2>
           {i.fotos.length > 0 && <div className="page-actions">
-            <a className="btn btn-ghost btn-sm" href={`/apresentacao/${i.id}/fotos`} target="_blank" rel="noopener noreferrer">Abrir galeria pública <ArrowSquareOut size={14} /></a>
+            <a className="btn btn-ghost btn-sm" href={`/apresentacao${caminhoAtivo(i)}/fotos`} target="_blank" rel="noopener noreferrer">Abrir galeria pública <ArrowSquareOut size={14} /></a>
             <button className="btn btn-ghost btn-sm" onClick={() => copiarLink('/fotos', 'Link da galeria copiado')}>Copiar link da galeria</button>
           </div>}
         </div>
@@ -282,7 +284,7 @@ export default function ImovelDetalhe() {
               </td>
               <td><b>{DOC_TIPOS.find(t => t[0] === d.tipo)?.[1] || d.tipo}</b></td>
               <td>{d.url || d.arquivo ? <a href={d.url || `/uploads/${d.arquivo}?token=${arquivoToken}`} target="_blank" rel="noopener noreferrer">{d.nome}</a> : d.nome}</td>
-              <td className="col-acoes"><button type="button" className="btn btn-ghost btn-sm" aria-label={`Renomear ${d.nome}`} onClick={() => setEditDoc({ id: d.id, nome: d.nome })}><PencilSimple size={18} /></button><button className="btn btn-ghost btn-sm collection-delete" onClick={() => api(`/imoveis/${id}/documentos/${d.id}`, { method: 'DELETE' }).then(load)}>Excluir</button></td>
+              <td className="col-acoes"><button type="button" className="btn btn-ghost btn-sm" aria-label={`Renomear ${d.nome}`} onClick={() => setEditDoc({ id: d.id, nome: d.nome })}><PencilSimple size={18} /></button><button className="btn btn-ghost btn-sm collection-delete" onClick={() => api(`${caminho}/documentos/${d.id}`, { method: 'DELETE' }).then(load)}>Excluir</button></td>
             </tr>
           ))}
         </tbody></table>
@@ -347,7 +349,7 @@ export default function ImovelDetalhe() {
                 <td>{[o.empresa.contatoNome, o.empresa.telefone || o.empresa.email].filter(Boolean).join(' · ') || '—'}</td>
                 <td><span className={`badge ${o.etapa}`}>{ETAPAS[o.etapa] || o.etapa}</span></td>
                 <td>{{ sem_proposta: '—', em_elaboracao: 'Em elaboração', enviada: 'Enviada', em_analise: 'Em análise', contraproposta: 'Contraproposta', aceita: 'Aceita', recusada: 'Recusada' }[o.propostaStatus || 'sem_proposta']}{o.propostaEnviadaEm && <small className="detail-sub">{new Date(`${o.propostaEnviadaEm}T12:00:00`).toLocaleDateString('pt-BR')}</small>}</td>
-                <td><a href={`/apresentacao/${i.id}`} target="_blank" rel="noreferrer">Abrir</a></td>
+                <td><a href={`/apresentacao${caminhoAtivo(i)}`} target="_blank" rel="noreferrer">Abrir</a></td>
                 <td>{new Date(o.criadoEm).toLocaleDateString('pt-BR')}</td>
               </tr>
             ))}</tbody></table>

@@ -30,7 +30,7 @@ module.exports = (prisma) => {
     return d;
   };
 
-  // Regras por tipo: consultor exige CPF; advogado, OAB; corretor, CRECI-PF; imobiliária, CRECI-PJ; indicador, nenhum registro.
+  // Regras por tipo: consultor exige CPF; advogado, OAB; CRECI é opcional; indicador, nenhum registro.
   // Campos que não pertencem ao tipo escolhido são limpos para não ficar registro de outro tipo.
   function validar(d, atual, body) {
     const p = { tipoPessoa: 'pf', ...atual, ...d };
@@ -51,9 +51,9 @@ module.exports = (prisma) => {
     if (COM_CRECI.includes(p.tipo)) {
       if (d.creci !== undefined) d.creci = soDigitos(d.creci) || null;
       const creci = d.creci !== undefined ? d.creci : p.creci;
-      if (mexeu && !creci) fail(`Informe o ${p.tipo === 'imobiliaria' ? 'CRECI-PJ' : 'CRECI-PF'}`);
+      if (!creci) d.creciUf = null;
       if (creci && (creci.length < 3 || creci.length > 8)) fail('CRECI inválido (use só o número, de 3 a 8 dígitos)');
-      if (mexeu && !(d.creciUf || p.creciUf)) fail('Informe a UF do CRECI');
+      if (creci && mexeu && !p.creciUf) fail('Informe a UF do CRECI');
     } else Object.assign(d, { creci: null, creciUf: null });
     if (p.tipo === 'advogado') {
       if (d.oab !== undefined) d.oab = soDigitos(d.oab) || null;

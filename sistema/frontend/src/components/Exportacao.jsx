@@ -27,7 +27,7 @@ const tituloFonte = id => ({ 'lancamentos': 'Lançamentos', 'resultado-por-imove
 async function exportar(formato, titulo, fonte) {
   const { colunas, linhas, nome } = fonte;
   const nomeArquivo = nome || 'exportacao';
-  const valores = linhas.map(item => colunas.map(c => { try { return c.valor(item); } catch { return ''; } }));
+  const valores = linhas.map(item => colunas.map(c => { try { return formato === 'pdf' && c.pdf ? c.pdf(item) : c.valor(item); } catch { return ''; } }));
   if (formato === 'csv') {
     const csv = '\uFEFF' + [colunas.map(c => seguroCsv(c.titulo)).join(';'), ...valores.map(row => row.map(seguroCsv).join(';'))].join('\r\n');
     baixar(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${nomeArquivo}.csv`); return;
@@ -54,6 +54,7 @@ async function exportar(formato, titulo, fonte) {
     head: [colunas.map(c => c.titulo)], body: valores.map(row => row.map(texto)), startY: 43,
     margin: { top: 43, bottom: 18, left: 12, right: 12 }, theme: 'striped',
     styles: { font: 'helvetica', fontSize: 8, cellPadding: 2.2, overflow: 'linebreak' },
+    ...(nome === 'empresas' ? { columnStyles: { 0: { cellWidth: 61 }, 2: { cellWidth: 61 } } } : {}),
     headStyles: { fillColor: [21, 60, 52], textColor: 255 }, alternateRowStyles: { fillColor: [239, 245, 241] },
     didDrawPage: () => {
       const w = pdf.internal.pageSize.getWidth(); const h = pdf.internal.pageSize.getHeight();

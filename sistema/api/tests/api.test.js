@@ -93,9 +93,9 @@ test('imóvel: cria, gera código, despesa e exclui', async () => {
   });
   assert.equal(created.status, 200);
   assert.match(created.body.codigo, /^PB-\d+$/);
-  const id = created.body.id;
+  const codigo = created.body.codigo;
 
-  const desp = await req('POST', `/api/imoveis/${id}/despesas`, {
+  const desp = await req('POST', `/api/imoveis/${codigo}/despesas`, {
     token,
     body: { descricao: 'IPTU', valor: 500, data: '2026-09-01' },
   });
@@ -103,13 +103,13 @@ test('imóvel: cria, gera código, despesa e exclui', async () => {
   // Data civil não desloca de fuso
   assert.ok(String(desp.body.data).startsWith('2026-09-01'));
 
-  const desps = await req('GET', `/api/imoveis/${id}/despesas`, { token });
+  const desps = await req('GET', `/api/imoveis/${codigo}/despesas`, { token });
   assert.ok(Array.isArray(desps.body));
 
   // A despesa não pode ser excluída isoladamente; ao excluir o imóvel, é removida junto.
-  assert.equal((await req('DELETE', `/api/imoveis/${id}/despesas/${desp.body.id}`, { token })).status, 409);
-  assert.equal((await req('DELETE', `/api/imoveis/${id}`, { token })).status, 200);
-  assert.equal((await req('GET', `/api/imoveis/${id}`, { token })).status, 404);
+  assert.equal((await req('DELETE', `/api/imoveis/${codigo}/despesas/${desp.body.id}`, { token })).status, 409);
+  assert.equal((await req('DELETE', `/api/imoveis/${codigo}`, { token })).status, 200);
+  assert.equal((await req('GET', `/api/imoveis/${codigo}`, { token })).status, 404);
 });
 
 test('imóveis: código real e ordenação numérica também na paginação', async () => {
@@ -124,26 +124,26 @@ test('imóveis: código real e ordenação numérica também na paginação', as
   assert.deepEqual(lista.body.map(i => i.codigo), ['PB-90001', 'PB-90002', 'PB-90010']);
   const pagina = await req('GET', '/api/imoveis?q=Rua%20Ordena%C3%A7%C3%A3o&pagina=2&porPagina=1', { token });
   assert.equal(pagina.body.items[0].codigo, 'PB-90002');
-  for (const im of imoveis) await req('DELETE', `/api/imoveis/${im.id}`, { token });
+  for (const im of imoveis) await req('DELETE', `/api/imoveis/${im.codigo}`, { token });
 });
 
 test('despesa negativa ou inválida é rejeitada', async () => {
   const im = await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua X', cidade: 'RJ' } });
-  const id = im.body.id;
-  assert.equal((await req('POST', `/api/imoveis/${id}/despesas`, { token, body: { descricao: 'X', valor: -100 } })).status, 400);
-  assert.equal((await req('POST', `/api/imoveis/${id}/despesas`, { token, body: { descricao: 'X' } })).status, 400);
-  assert.equal((await req('POST', `/api/imoveis/${id}/despesas`, { token, body: { descricao: '  ', valor: 10 } })).status, 400);
+  const codigo = im.body.codigo;
+  assert.equal((await req('POST', `/api/imoveis/${codigo}/despesas`, { token, body: { descricao: 'X', valor: -100 } })).status, 400);
+  assert.equal((await req('POST', `/api/imoveis/${codigo}/despesas`, { token, body: { descricao: 'X' } })).status, 400);
+  assert.equal((await req('POST', `/api/imoveis/${codigo}/despesas`, { token, body: { descricao: '  ', valor: 10 } })).status, 400);
   // Precisão monetária: 1.005 tem 3 casas → rejeita
-  assert.equal((await req('POST', `/api/imoveis/${id}/despesas`, { token, body: { descricao: 'X', valor: 1.005 } })).status, 400);
+  assert.equal((await req('POST', `/api/imoveis/${codigo}/despesas`, { token, body: { descricao: 'X', valor: 1.005 } })).status, 400);
   // Data civil estrita: 30 de fevereiro não normaliza para março
-  assert.equal((await req('POST', `/api/imoveis/${id}/despesas`, { token, body: { descricao: 'X', valor: 10, data: '2026-02-30' } })).status, 400);
-  assert.equal((await req('POST', `/api/imoveis/${id}/despesas`, { token, body: { descricao: 'X', valor: 10, data: '30/02/2026' } })).status, 400);
+  assert.equal((await req('POST', `/api/imoveis/${codigo}/despesas`, { token, body: { descricao: 'X', valor: 10, data: '2026-02-30' } })).status, 400);
+  assert.equal((await req('POST', `/api/imoveis/${codigo}/despesas`, { token, body: { descricao: 'X', valor: 10, data: '30/02/2026' } })).status, 400);
 });
 
 test('código de imóvel não colide após exclusão', async () => {
   const a = await req('POST', '/api/imoveis', { token, body: { endereco: 'A', cidade: 'RJ' } });
   const b = await req('POST', '/api/imoveis', { token, body: { endereco: 'B', cidade: 'RJ' } });
-  await req('DELETE', `/api/imoveis/${a.body.id}`, { token });
+  await req('DELETE', `/api/imoveis/${a.body.codigo}`, { token });
   const c = await req('POST', '/api/imoveis', { token, body: { endereco: 'C', cidade: 'RJ' } });
   assert.equal(c.status, 200);
   assert.notEqual(c.body.codigo, b.body.codigo);
@@ -287,20 +287,20 @@ test('empresa com oportunidade não pode ser excluída', async () => {
 
 test('apresentação pública não expõe documentos internos nem imóvel inativo', async () => {
   const im = await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua Doc', cidade: 'RJ' } });
-  const id = im.body.id;
+  const codigo = im.body.codigo;
   // doc interno via URL
-  await req('POST', `/api/imoveis/${id}/documentos`, {
+  await req('POST', `/api/imoveis/${codigo}/documentos`, {
     token,
     body: { tipo: 'doc_locatario', nome: 'Interno', url: 'https://interno.exemplo/doc' },
   });
-  const html = await req('GET', `/apresentacao/${id}`);
+  const html = await req('GET', `/apresentacao/imoveis/${codigo}`);
   assert.equal(html.status, 200);
   assert.ok(!String(html.body).includes('interno.exemplo'), 'doc interno não deve aparecer');
 
   // inativo → 404
-  await req('PUT', `/api/imoveis/${id}`, { token, body: { status: 'inativo' } });
-  assert.equal((await req('GET', `/apresentacao/${id}`)).status, 404);
-  assert.equal((await req('GET', `/api/public/imoveis/${id}`)).status, 404);
+  await req('PUT', `/api/imoveis/${codigo}`, { token, body: { status: 'inativo' } });
+  assert.equal((await req('GET', `/apresentacao/imoveis/${codigo}`)).status, 404);
+  assert.equal((await req('GET', `/api/public/imoveis/${codigo}`)).status, 404);
 });
 
 test('captação pública de lead funciona, deduplica e valida', async () => {
@@ -387,16 +387,16 @@ test('B02: comercial não acessa despesas por nenhum caminho', async () => {
   const ct = t.body.token;
 
   const im = await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua B02', cidade: 'RJ' } });
-  const desp = await req('POST', `/api/imoveis/${im.body.id}/despesas`, { token, body: { descricao: 'IPTU', valor: 100 } });
+  const desp = await req('POST', `/api/imoveis/${im.body.codigo}/despesas`, { token, body: { descricao: 'IPTU', valor: 100 } });
 
-  assert.equal((await req('GET', `/api/imoveis/${im.body.id}/despesas`, { token: ct })).status, 403);
-  assert.equal((await req('POST', `/api/imoveis/${im.body.id}/despesas`, { token: ct, body: { descricao: 'X', valor: 1 } })).status, 403);
-  assert.equal((await req('DELETE', `/api/imoveis/${im.body.id}/despesas/${desp.body.id}`, { token: ct })).status, 403);
-  assert.equal((await req('POST', `/api/imoveis/${im.body.id}/despesas/${desp.body.id}/estornar`, { token: ct, body: {} })).status, 403);
+  assert.equal((await req('GET', `/api/imoveis/${im.body.codigo}/despesas`, { token: ct })).status, 403);
+  assert.equal((await req('POST', `/api/imoveis/${im.body.codigo}/despesas`, { token: ct, body: { descricao: 'X', valor: 1 } })).status, 403);
+  assert.equal((await req('DELETE', `/api/imoveis/${im.body.codigo}/despesas/${desp.body.id}`, { token: ct })).status, 403);
+  assert.equal((await req('POST', `/api/imoveis/${im.body.codigo}/despesas/${desp.body.id}/estornar`, { token: ct, body: {} })).status, 403);
   assert.equal((await req('GET', '/api/financeiro', { token: ct })).status, 403);
 
   // Detalhe do imóvel para comercial não inclui despesas
-  const det = await req('GET', `/api/imoveis/${im.body.id}`, { token: ct });
+  const det = await req('GET', `/api/imoveis/${im.body.codigo}`, { token: ct });
   assert.equal(det.status, 200);
   assert.ok(!('despesas' in det.body), 'payload de comercial não deve conter despesas');
 });
@@ -598,8 +598,8 @@ test('oportunidades: modalidade validada', async () => {
 test('documentos e inteligencia: listagem e política por papel', async () => {
   const { body: { token } } = await login();
   const im = await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua Docs', cidade: 'Rio de Janeiro' } });
-  await req('POST', `/api/imoveis/${im.body.id}/documentos`, { token, body: { tipo: 'planta', nome: 'Planta pública', url: 'https://example.test/planta.pdf' } });
-  await req('POST', `/api/imoveis/${im.body.id}/documentos`, { token, body: { tipo: 'doc_locatario', nome: 'Doc privado', url: 'https://example.test/priv.pdf' } });
+  await req('POST', `/api/imoveis/${im.body.codigo}/documentos`, { token, body: { tipo: 'planta', nome: 'Planta pública', url: 'https://example.test/planta.pdf' } });
+  await req('POST', `/api/imoveis/${im.body.codigo}/documentos`, { token, body: { tipo: 'doc_locatario', nome: 'Doc privado', url: 'https://example.test/priv.pdf' } });
 
   const all = await req('GET', '/api/documentos', { token });
   assert.ok(all.body.length >= 2);
@@ -618,7 +618,7 @@ test('documentos e inteligencia: listagem e política por papel', async () => {
 test('documento de inteligência: A4 paisagem, auth e seções', async () => {
   const { body: { token } } = await login();
   const im = await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua Geo', numero: '10', bairro: 'Centro', cidade: 'Rio de Janeiro', uf: 'RJ' } });
-  const analise = await req('POST', `/api/imoveis/${im.body.id}/analise`, { token });
+  const analise = await req('POST', `/api/imoveis/${im.body.codigo}/analise`, { token });
   assert.equal(analise.status, 200);
 
   assert.equal((await req('GET', `/inteligencia/${analise.body.id}`)).status, 401);
@@ -707,18 +707,18 @@ test('auditoria 3: permissões, validação, API pública e sessão', async () =
   // C08/C10: edição valida e registro inexistente é 404
   assert.equal((await put('/api/imoveis/999999', { titulo: 'a' })).status, 404);
   for (const body of [{ areaTotal: 'abc' }, { aluguel: -1 }, { status: 'qualquer' }, { tipo: 'permuta' }, { endereco: '' }, { googleMapsUrl: 'javascript:alert(1)' }]) {
-    assert.equal((await put(`/api/imoveis/${im.id}`, body)).status, 400, JSON.stringify(body));
+    assert.equal((await put(`/api/imoveis/${im.codigo}`, body)).status, 400, JSON.stringify(body));
   }
-  assert.equal((await put(`/api/imoveis/${im.id}`, { latitude: -22.9, longitude: -43.2, categoria: '' })).status, 200);
+  assert.equal((await put(`/api/imoveis/${im.codigo}`, { latitude: -22.9, longitude: -43.2, categoria: '' })).status, 200);
 
   // C04: link de documento só http(s)
-  assert.equal((await post(`/api/imoveis/${im.id}/documentos`, { nome: 'x', url: 'javascript:alert(1)', tipo: 'planta' })).status, 400);
-  assert.equal((await post(`/api/imoveis/${im.id}/documentos`, { nome: 'x', tipo: 'planta' })).status, 400);
+  assert.equal((await post(`/api/imoveis/${im.codigo}/documentos`, { nome: 'x', url: 'javascript:alert(1)', tipo: 'planta' })).status, 400);
+  assert.equal((await post(`/api/imoveis/${im.codigo}/documentos`, { nome: 'x', tipo: 'planta' })).status, 400);
   assert.equal((await post('/api/imoveis/999999/documentos', { nome: 'x', url: 'https://a.b' })).status, 404);
-  assert.equal((await post(`/api/imoveis/${im.id}/documentos`, { nome: 'Planta', url: 'https://a.b/p', tipo: 'planta' })).status, 200);
+  assert.equal((await post(`/api/imoveis/${im.codigo}/documentos`, { nome: 'Planta', url: 'https://a.b/p', tipo: 'planta' })).status, 200);
 
   // C03: API pública só devolve a lista permitida
-  const pub = (await req('GET', `/api/public/imoveis/${im.id}`)).body;
+  const pub = (await req('GET', `/api/public/imoveis/${im.codigo}`)).body;
   for (const k of ['luvas', 'valorPonto', 'restricoesUso', 'infraestrutura', 'proprietarioId', 'parceiroId', 'proprietario', 'observacoes', 'analises', 'googleDriveUrl']) {
     assert.equal(k in pub, false, k);
   }
@@ -739,7 +739,7 @@ test('auditoria 3: permissões, validação, API pública e sessão', async () =
   const emp = (await post('/api/empresas', { nome: 'Empresa A3' })).body;
   const op = await post('/api/oportunidades', { imovelId: im.id, empresaId: emp.id });
   assert.equal(op.status, 200);
-  assert.equal((await req('DELETE', `/api/imoveis/${im.id}`, { token: ct })).status, 403);
+  assert.equal((await req('DELETE', `/api/imoveis/${im.codigo}`, { token: ct })).status, 403);
   assert.equal((await req('DELETE', `/api/empresas/${emp.id}`, { token: ct })).status, 403);
   assert.equal((await req('DELETE', `/api/oportunidades/${op.body.id}`, { token: ct })).status, 403);
 
@@ -765,38 +765,38 @@ test('imóvel: composição de áreas, link do Maps automático e galeria públi
   assert.deepEqual(criado.body.areas.map((a) => [a.nome, Number(a.area)]), [['Térreo', 200], ['2º piso', 120], ['Jirau', 30]]);
   assert.equal(Number(criado.body.jirau), 30);
   assert.match(criado.body.googleMapsUrl, /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=Rua%20das%20%C3%81reas%2C%2010/);
-  const id = criado.body.id;
+  const codigo = criado.body.codigo;
 
   for (const areas of [[{ nome: 'Sem metragem' }], [{ nome: '', area: 10 }], [{ nome: 'Negativa', area: -1 }], 'texto']) {
-    assert.equal((await req('PUT', `/api/imoveis/${id}`, { token, body: { areas } })).status, 400, JSON.stringify(areas));
+    assert.equal((await req('PUT', `/api/imoveis/${codigo}`, { token, body: { areas } })).status, 400, JSON.stringify(areas));
   }
   // edição troca a composição inteira e o link acompanha o endereço
-  const editado = await req('PUT', `/api/imoveis/${id}`, { token, body: { numero: '99', areas: [{ nome: 'Loja', area: 90 }] } });
+  const editado = await req('PUT', `/api/imoveis/${codigo}`, { token, body: { numero: '99', areas: [{ nome: 'Loja', area: 90 }] } });
   assert.deepEqual(editado.body.areas.map((a) => a.nome), ['Loja']);
   assert.equal(editado.body.jirau, null);
   assert.match(editado.body.googleMapsUrl, /%2C%2099/);
   // sem "areas" no corpo a composição é preservada; link colado manualmente também
-  const manual = await req('PUT', `/api/imoveis/${id}`, { token, body: { googleMapsUrl: 'https://maps.app.goo.gl/abc', numero: '5' } });
+  const manual = await req('PUT', `/api/imoveis/${codigo}`, { token, body: { googleMapsUrl: 'https://maps.app.goo.gl/abc', numero: '5' } });
   assert.equal(manual.body.areas.length, 1);
   assert.equal(manual.body.googleMapsUrl, 'https://maps.app.goo.gl/abc');
-  assert.equal((await req('GET', `/api/imoveis/${id}`, { token })).body.areas.length, 1);
-  assert.deepEqual((await req('GET', `/api/public/imoveis/${id}`)).body.areas, [{ nome: 'Loja', area: '90' }]);
+  assert.equal((await req('GET', `/api/imoveis/${codigo}`, { token })).body.areas.length, 1);
+  assert.deepEqual((await req('GET', `/api/public/imoveis/${codigo}`)).body.areas, [{ nome: 'Loja', area: '90' }]);
 
-  const galeria = await fetch(`${getBase()}/apresentacao/${id}/fotos`);
+  const galeria = await fetch(`${getBase()}/apresentacao/imoveis/${codigo}/fotos`);
   assert.equal(galeria.status, 200);
   assert.match(await galeria.text(), /ainda não tem fotos/);
-  assert.equal((await fetch(`${getBase()}/apresentacao/999999/fotos`)).status, 404);
+  assert.equal((await fetch(`${getBase()}/apresentacao/imoveis/999999/fotos`)).status, 404);
 });
 
 test('apresentação: mapa ao lado da foto quando há coordenadas; sem luvas', async () => {
   const im = (await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua do Mapa', cidade: 'Rio de Janeiro', cdu: 30000, luvas: 9000, latitude: -22.9068, longitude: -43.1729 } })).body;
-  const html = await (await fetch(`${getBase()}/apresentacao/${im.id}`)).text();
+  const html = await (await fetch(`${getBase()}/apresentacao/imoveis/${im.codigo}`)).text();
   assert.match(html, /class="hero-row has-map"/);
   assert.equal((html.match(/tile\.openstreetmap\.org\/16\//g) || []).length, 15);
   assert.match(html, /<b>CDU<\/b><small>Direito de uso · CAPEX<\/small>/);
   assert.doesNotMatch(html, /Luvas/);
   const semCoord = (await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua sem mapa', cidade: 'Rio de Janeiro' } })).body;
-  assert.match(await (await fetch(`${getBase()}/apresentacao/${semCoord.id}`)).text(), /class="hero-row"/);
+  assert.match(await (await fetch(`${getBase()}/apresentacao/imoveis/${semCoord.codigo}`)).text(), /class="hero-row"/);
 });
 
 test('inteligência: Censo 2022 por bairro, entorno da rua e documento sem campos vazios', () => {
@@ -922,24 +922,24 @@ test('proposta comercial: campos do modelo, numeração, documento e regras', as
 
 test('ordem de documentos persiste no detalhe e na apresentação pública', async () => {
   const imovel = (await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua Ordenação de documentos', cidade: 'RJ' } })).body;
-  const add = async (tipo, nome) => (await req('POST', `/api/imoveis/${imovel.id}/documentos`, { token, body: { tipo, nome, url: 'https://example.com/doc' } })).body;
+  const add = async (tipo, nome) => (await req('POST', `/api/imoveis/${imovel.codigo}/documentos`, { token, body: { tipo, nome, url: 'https://example.com/doc' } })).body;
   const planta = await add('planta', 'Planta Ordem');
   const interno = await add('doc_locatario', 'Interno Ordem');
   const iptu = await add('iptu_doc', 'IPTU Ordem');
-  const rota = `/api/imoveis/${imovel.id}/documentos/ordem`;
+  const rota = `/api/imoveis/${imovel.codigo}/documentos/ordem`;
   assert.equal((await req('PUT', rota, { body: { ids: [iptu.id, interno.id, planta.id] } })).status, 401);
   assert.equal((await req('PUT', rota, { token, body: { ids: [iptu.id, planta.id] } })).status, 409);
   assert.equal((await req('PUT', rota, { token, body: { ids: [iptu.id, iptu.id, planta.id] } })).status, 400);
   assert.equal((await req('PUT', rota, { token, body: { ids: [iptu.id, interno.id, planta.id] } })).status, 200);
-  const detalhe = (await req('GET', `/api/imoveis/${imovel.id}`, { token })).body;
+  const detalhe = (await req('GET', `/api/imoveis/${imovel.codigo}`, { token })).body;
   assert.deepEqual(detalhe.documentos.map(d => d.id), [iptu.id, interno.id, planta.id]);
-  const publico = (await req('GET', `/api/public/imoveis/${imovel.id}`)).body;
+  const publico = (await req('GET', `/api/public/imoveis/${imovel.codigo}`)).body;
   assert.deepEqual(publico.documentos.map(d => d.id), [iptu.id, planta.id]);
-  const html = (await req('GET', `/apresentacao/${imovel.id}`)).body;
+  const html = (await req('GET', `/apresentacao/imoveis/${imovel.codigo}`)).body;
   assert.ok(html.indexOf('IPTU Ordem') < html.indexOf('Planta Ordem'));
   assert.doesNotMatch(html, /Interno Ordem/);
   const outro = await add('outro', 'Outro Ordem');
-  assert.deepEqual((await req('GET', `/api/imoveis/${imovel.id}`, { token })).body.documentos.map(d => d.id), [iptu.id, interno.id, planta.id, outro.id]);
+  assert.deepEqual((await req('GET', `/api/imoveis/${imovel.codigo}`, { token })).body.documentos.map(d => d.id), [iptu.id, interno.id, planta.id, outro.id]);
 });
 
 test('documentos do imóvel: RGI, regimento e DWG; só os tipos públicos vão à apresentação', async () => {
@@ -949,17 +949,17 @@ test('documentos do imóvel: RGI, regimento e DWG; só os tipos públicos vão �
     fd.append('tipo', tipo);
     fd.append('nome', `Arq ${tipo}`);
     fd.append(rota.endsWith('fotos') ? 'fotos' : 'arquivo', new Blob(['conteudo'], { type: mime }), arquivo);
-    return fetch(`${getBase()}/api/imoveis/${im.id}/${rota}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd });
+    return fetch(`${getBase()}/api/imoveis/${im.codigo}/${rota}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd });
   };
-  const link = (tipo) => req('POST', `/api/imoveis/${im.id}/documentos`, { token, body: { tipo, nome: `Link ${tipo}`, url: `https://exemplo.com/${tipo}` } });
+  const link = (tipo) => req('POST', `/api/imoveis/${im.codigo}/documentos`, { token, body: { tipo, nome: `Link ${tipo}`, url: `https://exemplo.com/${tipo}` } });
 
   // tipos novos aceitos; o antigo "rig" (erro de digitação) não existe mais
   for (const tipo of ['rgi', 'regimento', 'dwg', 'convencao', 'doc_locatario', 'outro']) assert.equal((await link(tipo)).status, 200, tipo);
   assert.equal((await link('rig')).status, 400);
   const doc = (await link('outro')).body;
-  const renomeado = await req('PATCH', `/api/imoveis/${im.id}/documentos/${doc.id}`, { token, body: { nome: 'Documento renomeado' } });
+  const renomeado = await req('PATCH', `/api/imoveis/${im.codigo}/documentos/${doc.id}`, { token, body: { nome: 'Documento renomeado' } });
   assert.equal(renomeado.body.nome, 'Documento renomeado');
-  assert.equal((await req('PATCH', `/api/imoveis/${im.id}/documentos/${doc.id}`, { token, body: { nome: '  ' } })).status, 400);
+  assert.equal((await req('PATCH', `/api/imoveis/${im.codigo}/documentos/${doc.id}`, { token, body: { nome: '  ' } })).status, 400);
 
   // DWG sobe como documento (octet-stream ou tipo do AutoCAD), mas não como foto, e outros executáveis não passam
   assert.equal((await enviar('documentos', 'planta.dwg', 'dwg', 'application/octet-stream')).status, 200);
@@ -968,7 +968,7 @@ test('documentos do imóvel: RGI, regimento e DWG; só os tipos públicos vão �
   assert.equal((await enviar('documentos', 'virus.exe', 'outro', 'application/octet-stream')).status, 400);
 
   // RGI, regimento e DWG são públicos; documentação do locatário permanece interna
-  const publicos = (await req('GET', `/api/public/imoveis/${im.id}`)).body.documentos.map((d) => d.tipo).sort();
+  const publicos = (await req('GET', `/api/public/imoveis/${im.codigo}`)).body.documentos.map((d) => d.tipo).sort();
   assert.deepEqual(publicos, ['convencao', 'dwg', 'dwg', 'dwg', 'outro', 'outro', 'regimento', 'rgi']);
 });
 
@@ -1078,7 +1078,7 @@ test('apresentação: ABL só no destaque, entorno em 1 km no lugar das fotos, d
 test('imóvel: coordenadas exatas validadas e usadas no link do Google Maps', async () => {
   const im = (await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua das Coordenadas', numero: '7', cidade: 'Rio de Janeiro', bairro: 'Centro' } })).body;
   assert.match(im.googleMapsUrl, /query=Rua%20das%20Coordenadas/);
-  const put = (body) => req('PUT', `/api/imoveis/${im.id}`, { token, body });
+  const put = (body) => req('PUT', `/api/imoveis/${im.codigo}`, { token, body });
   assert.equal((await put({ latitude: 95, longitude: -43 })).status, 400);
   assert.equal((await put({ latitude: -22.9, longitude: 181 })).status, 400);
   assert.equal((await put({ latitude: -22.9068 })).status, 400);
@@ -1086,7 +1086,7 @@ test('imóvel: coordenadas exatas validadas e usadas no link do Google Maps', as
   assert.equal(ok.status, 200);
   assert.equal(ok.body.googleMapsUrl, 'https://www.google.com/maps/search/?api=1&query=-22.9068%2C-43.1729');
   // a apresentação (QR code e mapa) usa o mesmo ponto
-  const html = await (await fetch(`${getBase()}/apresentacao/${im.id}`)).text();
+  const html = await (await fetch(`${getBase()}/apresentacao/imoveis/${im.codigo}`)).text();
   assert.match(html, /query=-22\.9068%2C-43\.1729/);
   assert.match(html, /<figcaption>Localização<span>/);
   // limpar as coordenadas volta ao endereço
@@ -1140,19 +1140,19 @@ test('mapas: Google Geocoding e Static Maps com cache; sem chave cai no OpenStre
 
     // rota pública do mapa e documento apontando para ela (imóvel com coordenadas cadastradas)
     const im = (await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua do Mapa Google', cidade: 'Rio de Janeiro', latitude: -22.95, longitude: -43.2 } })).body;
-    const rota = await fetch(`${getBase()}/apresentacao/${im.id}/mapa.png`);
+    const rota = await fetch(`${getBase()}/apresentacao/imoveis/${im.codigo}/mapa.png`);
     assert.equal(rota.status, 200);
     assert.equal(rota.headers.get('content-type'), 'image/png');
     assert.equal(await rota.text(), 'PNGFAKE');
-    const html = await (await fetch(`${getBase()}/apresentacao/${im.id}`)).text();
-    assert.match(html, new RegExp(`src="/apresentacao/${im.id}/mapa\\.png"`));
+    const html = await (await fetch(`${getBase()}/apresentacao/imoveis/${im.codigo}`)).text();
+    assert.match(html, new RegExp(`src="/apresentacao/imoveis/${im.codigo}/mapa\\.png"`));
     assert.doesNotMatch(html, /tile\.openstreetmap/);
 
     // sem chave: mapa de tiles do OpenStreetMap e rota da imagem indisponível
     delete process.env.GOOGLE_MAPS_API_KEY;
     assert.equal(await mapas.mapaEstatico(g), null);
-    assert.equal((await fetch(`${getBase()}/apresentacao/${im.id}/mapa.png`)).status, 404);
-    assert.match(await (await fetch(`${getBase()}/apresentacao/${im.id}`)).text(), /tile\.openstreetmap\.org/);
+    assert.equal((await fetch(`${getBase()}/apresentacao/imoveis/${im.codigo}/mapa.png`)).status, 404);
+    assert.match(await (await fetch(`${getBase()}/apresentacao/imoveis/${im.codigo}`)).text(), /tile\.openstreetmap\.org/);
     assert.equal(await mapas.geocode(imovel), null); // OSM simulado sem resultados
   } finally {
     global.fetch = original.fetch;
@@ -1230,7 +1230,7 @@ test('parceiros: consultor (CPF), advogado (OAB), corretor (CRECI-PF), imobiliá
   assert.equal(registroProfissional(cons.body), '');
 
   // corretor: CRECI-PF (pessoa física, mesmo se mandarem pj)
-  assert.match(await msg({ nome: 'Corretor A', tipo: 'corretor' }), /CRECI-PF/);
+  assert.equal((await criar({ nome: 'Corretor A', tipo: 'corretor' })).status, 200);
   assert.match(await msg({ nome: 'Corretor A', tipo: 'corretor', creci: '12345' }), /UF do CRECI/);
   assert.match(await msg({ nome: 'Corretor A', tipo: 'corretor', creci: '12', creciUf: 'RJ' }), /CRECI inválido/);
   const pf = await criar({ nome: ' Maria Corretora ', tipo: 'corretor', tipoPessoa: 'pj', creci: 'CRECI 12.345-F', creciUf: 'rj', documento: '111.444.777-35' });
@@ -1239,7 +1239,7 @@ test('parceiros: consultor (CPF), advogado (OAB), corretor (CRECI-PF), imobiliá
   assert.equal(registroProfissional(pf.body), 'CRECI-PF RJ-12345');
 
   // imobiliária: CRECI-PJ, sempre pessoa jurídica, com responsável
-  assert.match(await msg({ nome: 'Imob', tipo: 'imobiliaria' }), /CRECI-PJ/);
+  assert.equal((await criar({ nome: 'Imob', tipo: 'imobiliaria' })).status, 200);
   const pj = await criar({ nome: 'Imobiliária Centro Ltda', tipo: 'imobiliaria', tipoPessoa: 'pf', creci: '9876', creciUf: 'RJ', documento: '11.222.333/0001-81', responsavel: 'João Responsável' });
   assert.equal(pj.status, 200);
   assert.deepEqual([pj.body.tipoPessoa, pj.body.creci, pj.body.responsavel], ['pj', '9876', 'João Responsável']);
@@ -1265,7 +1265,7 @@ test('parceiros: consultor (CPF), advogado (OAB), corretor (CRECI-PF), imobiliá
 test('apresentação: o vínculo do parceiro (corretor, imobiliária, advogado) não aparece no documento', async () => {
   const p = (await req('POST', '/api/parceiros', { token, body: { nome: 'Maria Corretora', tipo: 'corretor', tipoPessoa: 'pf', creci: '12345', creciUf: 'RJ', telefone: '(21) 99999-0000', email: 'segredo@parceiro.com' } })).body;
   const im = (await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua dos Vínculos', cidade: 'Rio de Janeiro', descricao: 'Texto', parceiroId: p.id } })).body;
-  const html = await (await fetch(`${getBase()}/apresentacao/${im.id}`)).text();
+  const html = await (await fetch(`${getBase()}/apresentacao/imoveis/${im.codigo}`)).text();
   assert.doesNotMatch(html, /Maria Corretora|CRECI|class="partner"|99999-0000|segredo@parceiro/);
 });
 
@@ -1320,11 +1320,11 @@ test('operador do ponto: mesmo cadastro dos proprietários, com papel, e víncul
   assert.match((await novo({ operadorId: 999999 })).body.error, /não encontrado/);
   const imovel = (await novo({ operadorId: op.id, proprietarioId: dono.id })).body;
   assert.deepEqual([imovel.operadorId, imovel.proprietarioId], [op.id, dono.id]);
-  const detalhe = (await req('GET', `/api/imoveis/${imovel.id}`, { token })).body;
+  const detalhe = (await req('GET', `/api/imoveis/${imovel.codigo}`, { token })).body;
   assert.equal(detalhe.operador.nome, 'Ponto Alfa Ltda');
   assert.equal(detalhe.proprietarioRel.nome, 'Dona Maria');
-  assert.equal((await req('PUT', `/api/imoveis/${imovel.id}`, { token, body: { operadorId: dono.id } })).status, 400);
-  assert.equal((await req('PUT', `/api/imoveis/${imovel.id}`, { token, body: { operadorId: null } })).body.operadorId, null);
+  assert.equal((await req('PUT', `/api/imoveis/${imovel.codigo}`, { token, body: { operadorId: dono.id } })).status, 400);
+  assert.equal((await req('PUT', `/api/imoveis/${imovel.codigo}`, { token, body: { operadorId: null } })).body.operadorId, null);
 
   // contagens e proteção do papel
   const lista = (await req('GET', '/api/proprietarios', { token })).body;
@@ -1335,7 +1335,7 @@ test('operador do ponto: mesmo cadastro dos proprietários, com papel, e víncul
   assert.equal((await req('PUT', '/api/proprietarios/999999', { token, body: { nome: 'x' } })).status, 404);
 
   // o público nunca recebe os vínculos
-  const publico = (await req('GET', `/api/public/imoveis/${imovel.id}`)).body;
+  const publico = (await req('GET', `/api/public/imoveis/${imovel.codigo}`)).body;
   assert.equal('operadorId' in publico || 'operador' in publico || 'proprietarioId' in publico, false);
 });
 
@@ -1366,7 +1366,7 @@ test('apresentação em PDF gerado no servidor: A4 exato, 2 folhas (completa) e 
   try { await require('playwright-core').chromium.launch().then((b) => b.close()); } catch { return t.skip('Chromium do Playwright não instalado'); }
   const imovel = (await req('POST', '/api/imoveis', { token, body: { codigo: 'PB-PDF', endereco: 'Rua PDF', bairro: 'Centro', cidade: 'Rio de Janeiro', uf: 'RJ', aluguel: 9000, areaTotal: 120, descricao: 'Loja ampla. '.repeat(80), latitude: -22.9035, longitude: -43.1775 } })).body;
   const baixar = async (q = '') => {
-    const r = await fetch(`${getBase()}/apresentacao/${imovel.id}/pdf${q}`);
+    const r = await fetch(`${getBase()}/apresentacao/imoveis/${imovel.codigo}/pdf${q}`);
     return { status: r.status, tipo: r.headers.get('content-type'), nome: r.headers.get('content-disposition'), pdf: Buffer.from(await r.arrayBuffer()).toString('latin1') };
   };
   const paginas = (pdf) => (pdf.match(/\/Type\s*\/Page[^s]/g) || []).length;
@@ -1380,7 +1380,7 @@ test('apresentação em PDF gerado no servidor: A4 exato, 2 folhas (completa) e 
     assert.ok(Math.abs(w - 595.28) < 1 && Math.abs(h - 841.89) < 1, `A4: ${m}`);
   }
   assert.equal(paginas((await baixar('?formato=resumo')).pdf), 1);
-  assert.equal((await fetch(`${getBase()}/apresentacao/999999/pdf`)).status, 404);
+  assert.equal((await fetch(`${getBase()}/apresentacao/imoveis/999999/pdf`)).status, 404);
 });
 
 test('exclusões: imóvel, cliente, termo do glossário e lançamento previsto; restrições preservam o histórico', async () => {
@@ -1389,21 +1389,21 @@ test('exclusões: imóvel, cliente, termo do glossário e lançamento previsto; 
 
   // imóvel: só admin; com ação da operação é bloqueado (arquivar como inativo)
   const livre = (await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua Excluir', cidade: 'Rio de Janeiro' } })).body;
-  assert.equal((await req('DELETE', `/api/imoveis/${livre.id}`, { token: comercial })).status, 403);
-  assert.equal((await req('DELETE', `/api/imoveis/${livre.id}`, { token })).status, 200);
-  assert.equal((await req('GET', `/api/imoveis/${livre.id}`, { token })).status, 404);
+  assert.equal((await req('DELETE', `/api/imoveis/${livre.codigo}`, { token: comercial })).status, 403);
+  assert.equal((await req('DELETE', `/api/imoveis/${livre.codigo}`, { token })).status, 200);
+  assert.equal((await req('GET', `/api/imoveis/${livre.codigo}`, { token })).status, 404);
   const usado = (await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua Histórico', cidade: 'Rio de Janeiro' } })).body;
   const cliente = (await req('POST', '/api/empresas', { token, body: { nome: 'Cliente com histórico' } })).body;
   await req('POST', '/api/oportunidades', { token, body: { imovelId: usado.id, empresaId: cliente.id } });
-  const bloqueado = await req('DELETE', `/api/imoveis/${usado.id}`, { token });
+  const bloqueado = await req('DELETE', `/api/imoveis/${usado.codigo}`, { token });
   assert.equal(bloqueado.status, 409);
   assert.match(bloqueado.body.error, /tem 1 ação da operação no histórico\. Marque-o como inativo/);
-  assert.equal((await req('PUT', `/api/imoveis/${usado.id}`, { token, body: { status: 'inativo' } })).body.status, 'inativo');
+  assert.equal((await req('PUT', `/api/imoveis/${usado.codigo}`, { token, body: { status: 'inativo' } })).body.status, 'inativo');
   // já inativo, a mensagem não manda fazer de novo o que já foi feito
-  assert.match((await req('DELETE', `/api/imoveis/${usado.id}`, { token })).body.error, /Ele já está inativo/);
+  assert.match((await req('DELETE', `/api/imoveis/${usado.codigo}`, { token })).body.error, /Ele já está inativo/);
   // status: em análise e concluído valem; os antigos não
-  for (const status of ['em_analise', 'concluido']) assert.equal((await req('PUT', `/api/imoveis/${usado.id}`, { token, body: { status } })).body.status, status);
-  for (const status of ['negociacao', 'locado', 'vendido']) assert.equal((await req('PUT', `/api/imoveis/${usado.id}`, { token, body: { status } })).status, 400);
+  for (const status of ['em_analise', 'concluido']) assert.equal((await req('PUT', `/api/imoveis/${usado.codigo}`, { token, body: { status } })).body.status, status);
+  for (const status of ['negociacao', 'locado', 'vendido']) assert.equal((await req('PUT', `/api/imoveis/${usado.codigo}`, { token, body: { status } })).status, 400);
 
   // cliente: com ação das operações não sai; sem vínculo, sai
   const bloqueio = await req('DELETE', `/api/empresas/${cliente.id}`, { token });
@@ -1430,7 +1430,7 @@ test('exclusões: imóvel, cliente, termo do glossário e lançamento previsto; 
 test('inteligência em PDF gerado no servidor: exige sessão e sai em A4 paisagem', async (t) => {
   try { await require('playwright-core').chromium.launch().then((b) => b.close()); } catch { return t.skip('Chromium do Playwright não instalado'); }
   const im = (await req('POST', '/api/imoveis', { token, body: { codigo: 'PB-IPDF', endereco: 'Rua PDF', cidade: 'Cidade Sem Censo', uf: 'XX' } })).body;
-  const analise = (await req('POST', `/api/imoveis/${im.id}/analise`, { token })).body;
+  const analise = (await req('POST', `/api/imoveis/${im.codigo}/analise`, { token })).body;
   assert.equal((await fetch(`${getBase()}/inteligencia/${analise.id}/pdf`)).status, 401);
   const arquivoToken = (await req('GET', '/api/auth/token-arquivo', { token })).body.token;
   const html = await (await fetch(`${getBase()}/inteligencia/${analise.id}?token=${arquivoToken}`)).text();
@@ -1472,7 +1472,7 @@ test('imóvel: clientes compatíveis por bairro e área, sem quem já recebeu a 
   await empresa('Compat Fora', { regioesInteresse: 'Bairro Distante Demais', areaMinima: 900 });
   await req('POST', '/api/oportunidades', { token, body: { imovelId: imovel.id, empresaId: jaVisto.id } });
 
-  const r = await req('GET', `/api/imoveis/${imovel.id}/clientes-compativeis`, { token });
+  const r = await req('GET', `/api/imoveis/${imovel.codigo}/clientes-compativeis`, { token });
   assert.equal(r.status, 200);
   const nomes = r.body.clientes.filter(c => c.nome.startsWith('Compat ')).map(c => [c.nome, c.nivel]);
   assert.deepEqual(nomes, [['Compat Total', 'compativel'], ['Compat Sem Faixa', 'parcial']]);
@@ -1481,17 +1481,17 @@ test('imóvel: clientes compatíveis por bairro e área, sem quem já recebeu a 
   assert.ok(!r.body.clientes.some(c => c.id === soBairro.id));
   assert.ok(r.body.clientes.some(c => c.id === semFaixa.id && c.motivo === 'Área de interesse não cadastrada'));
 
-  await req('PUT', `/api/imoveis/${imovel.id}`, { token, body: { status: 'concluido' } });
-  assert.deepEqual((await req('GET', `/api/imoveis/${imovel.id}/clientes-compativeis`, { token })).body, { compativeis: 0, parciais: 0, clientes: [] });
+  await req('PUT', `/api/imoveis/${imovel.codigo}`, { token, body: { status: 'concluido' } });
+  assert.deepEqual((await req('GET', `/api/imoveis/${imovel.codigo}/clientes-compativeis`, { token })).body, { compativeis: 0, parciais: 0, clientes: [] });
   assert.equal((await req('GET', '/api/imoveis/999999/clientes-compativeis', { token })).status, 404);
 });
 
 test('terreno, proposta, origem IA e financeiro por negócio', async () => {
   const post = (path, body) => req('POST', '/api/' + path, { token, body });
   const lote = { categoria: 'terreno', endereco: 'Rua do Lote', cidade: 'Rio', medidasTerreno: JSON.stringify({ largura: 20, profundidade: 30, frontal: 5, fundos: 3, direita: 2, esquerda: 2 }) };
-  const im = (await post('imoveis', lote)).body;
+  const im = (await post('terrenos', lote)).body;
   assert.deepEqual([+im.areaTotal, +im.perimetro, +im.areaRecuo], [600,100,248]);
-  assert.equal((await post('imoveis', { ...lote, medidasTerreno: null, areaTotal: 80, areaRecuo: 90 })).status, 400);
+  assert.equal((await post('terrenos', { ...lote, medidasTerreno: null, areaTotal: 80, areaRecuo: 90 })).status, 400);
   const empresa = (await post('empresas', { nome: 'Rede Terrenos' })).body;
   const vinculos = { empresaId: empresa.id, imovelId: im.id };
   const op = await post('oportunidades', { ...vinculos, propostaAluguel: 1200, propostaCdu: 3500, propostaMetodo: 'WhatsApp' });
@@ -1517,4 +1517,29 @@ test('terreno, proposta, origem IA e financeiro por negócio', async () => {
   assert.equal(resultado((await put(editado)).body).lucro, 177500);
   assert.equal((await put(editado)).status, 409);
   assert.equal((await post(path, { ...negocio, percentual: 110 })).status, 400);
+});
+
+test('código exato e categoria delimitam todo o ciclo do ativo', async () => {
+  const base = { endereco: 'Rua dos Ativos', cidade: 'RJ' };
+  const codigo = 'GalP-009 A/ç#1';
+  const galpao = { ...base, codigo, categoria: 'terreno_galpao', profundidade: 27.35, areaUtil: 125.5 };
+  const criado = await req('POST', '/api/terrenos', { token, body: galpao });
+  assert.equal(criado.status, 200, JSON.stringify(criado.body));
+  const url = '/terrenos/' + encodeURIComponent(codigo);
+  const errado = url.replace('terrenos','imoveis');
+  assert.equal((await req('GET', '/api' + url, { token })).body.codigo, codigo);
+  for (const path of [errado, errado + '/editar', '/apresentacao'+errado, '/apresentacao'+errado+'/fotos', '/apresentacao'+errado+'/pdf', '/api/public'+errado, '/api'+errado, '/api'+url.toLowerCase(), '/api/terrenos/'+criado.body.id]) {
+    assert.equal((await req('GET', path, { token })).status, 404, path);
+  }
+  assert.equal((await req('DELETE', '/api'+errado, {token})).status, 404);
+  assert.equal((await req('PUT', '/api'+url, {token,body:{categoria:'loja'}})).status,400);
+  const html = (await req('GET', '/apresentacao'+url)).body;
+  assert.match(html, /Profundidade do terreno/);
+  assert.match(html, /27,35 m/);
+  assert.match(html, /125,50 m²/);
+  assert.equal((await req('GET','/api/imoveis?categoria=terreno_galpao',{token})).body.length,0);
+  const n = await req('POST','/api/imoveis',{token,body:{...base,codigo:String(criado.body.id)}});
+  assert.equal((await req('GET','/api/imoveis/'+criado.body.id,{token})).body.id,n.body.id);
+  assert.equal((await req('PUT','/api'+url,{token,body:{codigo:'GalP-01'}})).status,200);
+  assert.equal((await req('GET','/api'+url,{token})).status,404);
 });

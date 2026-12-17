@@ -1,3 +1,4 @@
+import { caminhoAtivo } from '../lib/ativos';
 import Negocios from './Negocios';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Selecao from '../components/Selecao';
@@ -55,7 +56,7 @@ function Avulsos({ voltar }) {
 
   const openCreate = async (tipo = 'receita') => {
     setEditing(null); setForm({ ...EMPTY_L, tipo }); setFormError(''); setModal(true);
-    try { setImoveis(await api('/imoveis')); } catch { /* opcional */ }
+    try { setImoveis(await api('/ativos')); } catch { /* opcional */ }
     try { setEmpresas(await api('/empresas')); } catch { /* opcional */ }
   };
 
@@ -89,7 +90,7 @@ function Avulsos({ voltar }) {
       pagador: l.pagador || '', beneficiario: l.beneficiario || '',
     });
     setFormError(''); setModal(true);
-    api('/imoveis').then(setImoveis).catch(() => {});
+    api('/ativos').then(setImoveis).catch(() => {});
     api('/empresas').then(setEmpresas).catch(() => {});
   };
 
@@ -146,7 +147,7 @@ function Avulsos({ voltar }) {
       accessorFn: d => `${d.imovel?.codigo || ''} ${d.imovel?.endereco || ''} ${d.imovel?.bairro || ''}`,
       cell: ({ row }) => {
         const i = row.original.imovel;
-        return <Link className="collection-cell-stack collection-title-link" to={`/imoveis/${row.original.imovelId}`}>
+        return <Link className="collection-cell-stack collection-title-link" to={caminhoAtivo(row.original.imovel)}>
           <span className="collection-code">{i?.codigo || '—'}</span>
           <strong>{i?.endereco || 'Imóvel'}{i?.numero ? `, ${i.numero}` : ''}</strong>
           <small>{[i?.bairro, i?.cidade].filter(Boolean).join(' · ') || '—'}</small>
@@ -281,7 +282,7 @@ function Avulsos({ voltar }) {
         <DataTable
           columns={[
             { id: 'imovel', header: 'Imóvel', accessorFn: r => `${r.imovel?.codigo || ''} ${r.imovel?.titulo || ''}`, cell: ({ row }) => (
-              <Link className="collection-cell-stack collection-title-link" to={`/imoveis/${row.original.imovel?.id}`}>
+              <Link className="collection-cell-stack collection-title-link" to={caminhoAtivo(row.original.imovel)}>
                 <span className="collection-code">{row.original.imovel?.codigo || '—'}</span>
                 <strong>{row.original.imovel?.titulo || 'Imóvel'}</strong>
               </Link>
@@ -310,7 +311,7 @@ function Avulsos({ voltar }) {
         </div>
         <div className="collection-stats" style={{ margin: 0 }}>
           {data.porImovel.slice(0, 6).map(row => (
-            <Link key={row.imovel?.id || row.imovel?.codigo} to={`/imoveis/${row.imovel?.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+            <Link key={row.imovel?.id || row.imovel?.codigo} to={caminhoAtivo(row.imovel)} style={{ textDecoration: 'none', color: 'inherit' }}>
               <span className="collection-stat-icon"><Buildings size={18} /></span>
               <span>
                 <small>{row.imovel?.codigo} · {row.qtd} lançamento{row.qtd === 1 ? '' : 's'}</small>

@@ -82,3 +82,15 @@
   .dt-table td.dt-td:not(:first-child)[data-label]:not([data-label=""])::before{content:attr(data-label);flex:none;font-size:var(--fs-xs);color:var(--wt-text-secondary);text-align:left}
   .table-filters .table-busca,.table-filters .selecao{flex:1 1 100%;max-width:none}
 }
+
+.lead-atividade {
+  display: grid;
+  grid-template-columns: minmax(115px, 1fr) minmax(180px, 2fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+@media (max-width: 560px) {
+  .lead-atividade { grid-template-columns: minmax(0, 1fr); }
+  .lead-atividade .btn { justify-self: end; }
+}

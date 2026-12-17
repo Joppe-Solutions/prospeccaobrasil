@@ -31,7 +31,7 @@ test('wizard de imóvel cria registro completo e lista exibe o novo código', as
   await modal.getByRole('button', { name: 'Adicionar área' }).click();
   await modal.getByLabel('Nome da área 2').fill('2º piso');
   await modal.getByLabel('Metragem da área 2 (m²)').fill('45.5');
-  await expect(modal.locator('#wz-areaTotal')).toHaveValue('125,5');
+  await expect(modal.locator('#wz-areaTotal')).toHaveValue('125,50');
   await modal.locator('#wz-areaTotal').fill('120');
   await expect(modal.getByRole('button', { name: 'Usar a soma' })).toBeVisible();
   await modal.getByRole('button', { name: 'Próximo' }).click();
@@ -97,7 +97,7 @@ test('wizard recusa coordenadas fora do formato ou do intervalo', async ({ page 
 
 test('vínculos: proprietário, operador e executivo podem coexistir em qualquer tipo', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/imoveis/novo');
+  await page.goto('/imoveis/novo/cadastro');
   const modal = page.locator('.modal');
   await expect(modal).toBeVisible();
   await modal.locator('#wz-titulo').fill('Imóvel Vínculos E2E');
@@ -153,8 +153,8 @@ test('vínculos: proprietário, operador e executivo podem coexistir em qualquer
 test('endereço: mapa localiza o endereço e o marcador define as coordenadas', async ({ page }) => {
   const errors = watchErrors(page);
   await page.route('https://tile.openstreetmap.org/**', r => r.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jG9sAAAAASUVORK5CYII=', 'base64') }));
-  await page.route('**/api/imoveis/localizar?*', r => r.fulfill({ json: { lat: -22.9, lon: -43.28, fonte: 'OpenStreetMap', precisao: 'rua' } }));
-  await page.goto('/imoveis/novo');
+  await page.route('**/api/imoveis/mapa/localizar?*', r => r.fulfill({ json: { lat: -22.9, lon: -43.28, fonte: 'OpenStreetMap', precisao: 'rua' } }));
+  await page.goto('/imoveis/novo/cadastro');
   const modal = page.locator('.modal');
   await modal.locator('#wz-titulo').fill('Imóvel Mapa E2E');
   await modal.getByRole('button', { name: 'Próximo' }).click();
@@ -175,7 +175,7 @@ test('endereço: mapa localiza o endereço e o marcador define as coordenadas', 
 
 test('vínculos: parceiro cadastrado na hora com o registro do tipo (corretor → CRECI-PF)', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('/imoveis/novo');
+  await page.goto('/imoveis/novo/cadastro');
   const modal = page.locator('.modal');
   await modal.locator('#wz-titulo').fill('Imóvel Parceiro E2E');
   const proximo = (n) => (async () => { for (let k = 0; k < n; k++) await modal.getByRole('button', { name: 'Próximo' }).click(); })();
@@ -186,10 +186,8 @@ test('vínculos: parceiro cadastrado na hora com o registro do tipo (corretor �
   await modal.getByRole('button', { name: '+ Cadastrar executivo comercial' }).click();
   await modal.locator('#np-tipo').selectOption('corretor');
   await modal.locator('#np-nome').fill('Carlos Corretor E2E');
+  await expect(modal.locator('#np-creci')).not.toHaveAttribute('required', '');
   await modal.getByRole('button', { name: 'Cadastrar e selecionar' }).last().click();
-  await expect(modal).toContainText('Informe o CRECI-PF');
-  await modal.locator('#np-creci').fill('45678');
-  await modal.getByRole('button', { name: 'Cadastrar e selecionar' }).last().click();
-  await expect(modal.locator('#wz-parceiroId option:checked')).toHaveText('Carlos Corretor E2E · Corretor · CRECI-PF RJ-45678');
+  await expect(modal.locator('#wz-parceiroId option:checked')).toHaveText('Carlos Corretor E2E · Corretor');
   await expectNoErrors(errors);
 });

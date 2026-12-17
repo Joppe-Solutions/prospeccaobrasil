@@ -92,7 +92,10 @@ app.use('/api/empresas', require('./routes/empresas')(prisma));
 app.use('/api/leads', require('./routes/leads')(prisma));
 app.use('/api/proprietarios', require('./routes/proprietarios')(prisma));
 app.use('/api/parceiros', require('./routes/parceiros')(prisma));
-app.use('/api/imoveis', require('./routes/imoveis')(prisma));
+const ativos = require('./routes/imoveis');
+app.use('/api/imoveis', ativos(prisma, 'imoveis'));
+app.use('/api/terrenos', ativos(prisma, 'terrenos'));
+app.use('/api/ativos', ativos(prisma));
 app.use('/api/oportunidades', require('./routes/oportunidades')(prisma));
 app.use('/api/financeiro', require('./routes/financeiro')(prisma));
 app.use('/api/documentos', require('./routes/documentos')(prisma));
@@ -130,6 +133,13 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Erro interno' });
 });
 
+// Acesso direto ou atualização da ficha deve preservar o status HTTP.
+app.get(['/:grupo(imoveis|terrenos)/:codigo', '/:grupo(imoveis|terrenos)/:codigo/editar'], require('./middleware/async')(async (req, res, next) => {
+  const { chave } = require('./lib/ativos');
+  const registro = await prisma.imovel.findUnique({ where: chave(req.params.grupo, req.params.codigo), select: { id: true } });
+  if (registro) return next();
+  res.status(404).type('html').send('<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Registro não encontrado</title><main style="font:18px system-ui;color:#153c34;margin:12vh auto;max-width:36rem"><h1>404 · Registro não encontrado</h1><p>Confira a categoria e o código do ativo.</p><a href="/' + req.params.grupo + '">Voltar à lista</a></main></html>');
+}));
 // SPA fallback
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'index.html'));

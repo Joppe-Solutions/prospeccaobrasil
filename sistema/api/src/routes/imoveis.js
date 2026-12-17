@@ -1,3 +1,4 @@
+const { grupo, filtroGrupo, chave } = require('../lib/ativos');
 const express = require('express');
 const mapas = require('../services/mapas');
 const path = require('path');
@@ -23,14 +24,14 @@ const DWG_MIME = new Set(['application/acad', 'application/x-acad', 'application
 const IMOVEL_FIELDS = [
   'medidasTerreno', 'vagas', 'acessibilidade', 'infraestrutura', 'restricoesUso', 'luvas', 'valorPonto', 'carenciaMeses', 'codigo', 'titulo', 'tipo', 'categoria', 'status', 'endereco', 'numero', 'complemento',
   'bairro', 'cidade', 'uf', 'cep', 'latitude', 'longitude',
-  'perimetro', 'areaRecuo', 'areaTotal', 'areaUtil', 'pisoAreaVenda', 'jirau', 'mezanino', 'peDireito',
+  'profundidade', 'perimetro', 'areaRecuo', 'areaTotal', 'areaUtil', 'pisoAreaVenda', 'jirau', 'mezanino', 'peDireito',
   'frenteImovel', 'cdu', 'aluguel', 'condominio', 'iptu', 'precoVenda',
   'periodoContrato', 'proprietario', 'telProprietario', 'proprietarioId', 'operadorId', 'parceiroId',
   'googleMapsUrl', 'googleDriveUrl', 'descricao', 'observacoes',
 ];
 const NUM_FIELDS = new Set([
   'vagas', 'luvas', 'valorPonto', 'carenciaMeses',
-  'perimetro', 'areaRecuo', 'areaTotal', 'areaUtil', 'pisoAreaVenda', 'jirau', 'mezanino', 'peDireito',
+  'profundidade', 'perimetro', 'areaRecuo', 'areaTotal', 'areaUtil', 'pisoAreaVenda', 'jirau', 'mezanino', 'peDireito',
   'frenteImovel', 'cdu', 'aluguel', 'condominio', 'iptu', 'precoVenda',
   'latitude', 'longitude',
 ]);
@@ -38,7 +39,7 @@ const ID_FIELDS = new Set(['proprietarioId', 'operadorId', 'parceiroId']);
 const INT_FIELDS = new Set(['vagas', 'carenciaMeses']);
 const ENUMS = {
   tipo: ['locacao', 'venda', 'passagem_ponto'],
-  categoria: ['loja', 'predio', 'terreno', 'outro'],
+  categoria: ['loja', 'predio', 'terreno', 'terreno_galpao', 'outro'],
   status: ['disponivel', 'em_analise', 'concluido', 'inativo'],
 };
 const URL_FIELDS = new Set(['googleMapsUrl', 'googleDriveUrl']);
@@ -46,7 +47,7 @@ const semAcento = (v) => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, 
 const OBRIGATORIOS = ['endereco', 'cidade'];
 const DOC_TIPOS = ['planta', 'dwg', 'inteligencia', 'pre_analise', 'rgi', 'avcb', 'convencao', 'regimento', 'iptu_doc', 'doc_locatario', 'outro'];
 
-module.exports = (prisma) => {
+module.exports = (prisma, tipoAtivo) => {
   const r = express.Router();
   const uploadDir = path.join(__dirname, '..', '..', 'uploads');
   const upload = multer({
@@ -101,18 +102,24 @@ module.exports = (prisma) => {
   };
   const validarCadastro = async (d, atual = {}) => {
     const item = { ...atual, ...d };
-    if (item.categoria === 'terreno') {
-      d.areaUtil = null;
+    if (grupo(item.categoria) !== tipoAtivo) fail('Categoria incompatível com o cadastro.');
+    if (atual.id && d.codigo === '') fail('Informe o código do ativo.');
+    if (['.', '..'].includes(d.codigo)) fail('Código inválido.');
+    if (tipoAtivo === 'terrenos') {
+      if (item.categoria === 'terreno') d.areaUtil = null;
       if (item.medidasTerreno) {
         let medidas;
         try { medidas = JSON.parse(item.medidasTerreno); } catch { fail('Medidas inválidas'); }
         if (!medidas || typeof medidas !== 'object') fail('Medidas inválidas');
+        if ('profundidade' in d) medidas.profundidade = d.profundidade;
+        d.profundidade = Number(medidas.profundidade);
+        d.medidasTerreno = JSON.stringify(medidas);
         const resultado = (await import('../lib/terreno.mjs')).calcularTerreno(medidas);
         if (resultado.erro) fail(resultado.erro);
         Object.assign(d, resultado);
       } else if (item.areaTotal != null && Number(item.areaRecuo) > Number(item.areaTotal)) fail('O recuo excede a área total');
-    } else if (atual.categoria === 'terreno' || item.medidasTerreno || item.areaRecuo != null || item.perimetro != null) {
-      Object.assign(d, { medidasTerreno: null, areaRecuo: null, perimetro: null });
+    } else if (item.profundidade != null || item.medidasTerreno || item.areaRecuo != null || item.perimetro != null) {
+      Object.assign(d, { profundidade: null, medidasTerreno: null, areaRecuo: null, perimetro: null });
     }
     for (const [campo, papel, rotulo] of [['proprietarioId', 'proprietario', 'Proprietário'], ['operadorId', 'operador', 'Operador do ponto']]) {
       if (d[campo] == null) continue;
@@ -157,10 +164,16 @@ module.exports = (prisma) => {
   const imovelOu404 = async (id) => (await prisma.imovel.findUnique({ where: { id }, select: { id: true } })) || fail('Imóvel não encontrado', 404);
 
   r.use(auth);
+  r.param('codigo', asyncHandler(async (req, res, next) => {
+    const registro = await prisma.imovel.findUnique({ where: chave(tipoAtivo, req.params.codigo), select: { id: true } });
+    if (!registro) return res.status(404).json({ error: 'Registro não encontrado' });
+    req.ativoId = registro.id;
+    next();
+  }));
 
   r.get('/', asyncHandler(async (req, res) => {
     const { q, status, tipo, cidade, categoria } = req.query;
-    const where = {};
+    const where = tipoAtivo ? { AND: [filtroGrupo(tipoAtivo)] } : {};
     if (status) where.status = status;
     if (tipo) where.tipo = tipo;
     if (categoria) where.categoria = categoria;
@@ -190,7 +203,8 @@ module.exports = (prisma) => {
   }));
 
   // Localiza um endereço ainda não salvo (mapa do formulário): o usuário confere e ajusta o marcador
-  r.get('/localizar', asyncHandler(async (req, res) => {
+  if (!tipoAtivo) return r;
+  r.get('/mapa/localizar', asyncHandler(async (req, res) => {
     const texto = (k, max = 160) => String(req.query[k] ?? '').trim().slice(0, max);
     const alvo = { endereco: texto('endereco'), numero: texto('numero', 20), bairro: texto('bairro', 80), cidade: texto('cidade', 80), uf: texto('uf', 2) };
     if (!alvo.endereco || !alvo.cidade) return res.status(400).json({ error: 'Informe endereço e cidade' });
@@ -199,9 +213,9 @@ module.exports = (prisma) => {
     res.json(geo);
   }));
 
-  r.get('/:id', asyncHandler(async (req, res) => {
+  r.get('/:codigo', asyncHandler(async (req, res) => {
     const i = await prisma.imovel.findUnique({
-      where: { id: +req.params.id },
+      where: { id: req.ativoId },
       include: {
         fotos: { orderBy: [{ principal: 'desc' }, { ordem: 'asc' }] },
         ...AREAS,
@@ -221,9 +235,9 @@ module.exports = (prisma) => {
 
   // Clientes ativos cujas premissas batem com o imóvel e que ainda não receberam a apresentação dele.
   // Imóvel concluído ou inativo não gera sugestão.
-  r.get('/:id/clientes-compativeis', asyncHandler(async (req, res) => {
+  r.get('/:codigo/clientes-compativeis', asyncHandler(async (req, res) => {
     const imovel = await prisma.imovel.findUnique({
-      where: { id: +req.params.id },
+      where: { id: req.ativoId },
       select: { status: true, bairro: true, cidade: true, areaTotal: true, areaUtil: true, oportunidades: { select: { empresaId: true } } },
     });
     if (!imovel) return res.status(404).json({ error: 'Imóvel não encontrado' });
@@ -252,7 +266,7 @@ module.exports = (prisma) => {
       const codigos = await prisma.imovel.findMany({ select: { codigo: true } });
       const max = codigos.reduce((m, c) => {
         const mm = /^PB-(\d+)$/.exec(c.codigo || '');
-        return mm ? Math.max(m, +mm[1]) : m;
+        return mm && +mm[1] < 2147483647 ? Math.max(m, +mm[1]) : m;
       }, 0);
       await prisma.sequencia.upsert({
         where: { nome: 'imovel' },
@@ -272,6 +286,7 @@ module.exports = (prisma) => {
   r.post('/', asyncHandler(async (req, res) => {
     const areas = pickAreas(req.body);
     const d = comMapa({ ...pickImovel(req.body), ...(areas ? legadoDasAreas(areas) : {}) });
+    if (tipoAtivo === 'terrenos' && !d.categoria) d.categoria = 'terreno';
     await validarCadastro(d);
     if (!d.endereco || !d.cidade) return res.status(400).json({ error: 'Endereço e cidade são obrigatórios' });
     if (areas?.length) d.areas = { create: areas };
@@ -282,7 +297,7 @@ module.exports = (prisma) => {
         const criado = await prisma.imovel.create({ data: d, include: AREAS });
         // Código manual acima da sequência a reposiciona (PB-999 manual → próximo é PB-1000+)
         const mm = /^PB-(\d+)$/.exec(d.codigo);
-        if (mm) {
+        if (mm && +mm[1] < 2147483647) {
           await prisma.sequencia.updateMany({
             where: { nome: 'imovel', valor: { lt: +mm[1] } },
             data: { valor: +mm[1] },
@@ -310,21 +325,24 @@ module.exports = (prisma) => {
     }
   }));
 
-  r.put('/:id', asyncHandler(async (req, res) => {
-    const id = +req.params.id;
+  r.put('/:codigo', asyncHandler(async (req, res) => {
+    const id = req.ativoId;
     const atual = await prisma.imovel.findUnique({ where: { id } });
     if (!atual) return res.status(404).json({ error: 'Imóvel não encontrado' });
     const areas = pickAreas(req.body);
     const data = comMapa({ ...pickImovel(req.body), ...(areas ? legadoDasAreas(areas) : {}) }, atual);
     await validarCadastro(data, atual);
     if (areas) data.areas = { deleteMany: {}, create: areas };
-    const atualizado = await prisma.imovel.update({ where: { id }, data, include: AREAS });
+    const atualizado = await prisma.imovel.update({ where: { id, codigo: req.params.codigo }, data, include: AREAS }).catch(e => {
+      if (e.code === 'P2002') fail('Código já cadastrado.', 409);
+      throw e;
+    });
     aquecerLocalizacao(atualizado);
     res.json(atualizado);
   }));
 
-  r.delete('/:id', requireRole('admin'), asyncHandler(async (req, res) => {
-    const id = +req.params.id;
+  r.delete('/:codigo', requireRole('admin'), asyncHandler(async (req, res) => {
+    const id = req.ativoId;
     const oportunidades = await prisma.oportunidade.count({ where: { imovelId: id } });
     if (oportunidades > 0) {
       const { status } = await prisma.imovel.findUnique({ where: { id }, select: { status: true } }) || {};
@@ -350,8 +368,8 @@ module.exports = (prisma) => {
   }));
 
   // Fotos
-  r.post('/:id/fotos', upload.array('fotos', 10), asyncHandler(async (req, res) => {
-    const id = +req.params.id;
+  r.post('/:codigo/fotos', upload.array('fotos', 10), asyncHandler(async (req, res) => {
+    const id = req.ativoId;
     if (!(await prisma.imovel.findUnique({ where: { id }, select: { id: true } }))) {
       for (const f of req.files || []) { try { fs.unlinkSync(f.path); } catch {} }
       return res.status(404).json({ error: 'Imóvel não encontrado' });
@@ -364,8 +382,8 @@ module.exports = (prisma) => {
     res.json(criadas);
   }));
 
-  r.delete('/:id/fotos/:fotoId', asyncHandler(async (req, res) => {
-    const imovelId = +req.params.id;
+  r.delete('/:codigo/fotos/:fotoId', asyncHandler(async (req, res) => {
+    const imovelId = req.ativoId;
     const f = await prisma.imovelFoto.findFirst({ where: { id: +req.params.fotoId, imovelId } });
     if (f) {
       await prisma.imovelFoto.delete({ where: { id: f.id } });
@@ -379,8 +397,8 @@ module.exports = (prisma) => {
     res.json({ ok: true });
   }));
 
-  r.post('/:id/fotos/:fotoId/principal', asyncHandler(async (req, res) => {
-    const imovelId = +req.params.id;
+  r.post('/:codigo/fotos/:fotoId/principal', asyncHandler(async (req, res) => {
+    const imovelId = req.ativoId;
     const fotoId = +req.params.fotoId;
     const f = await prisma.imovelFoto.findFirst({ where: { id: fotoId, imovelId } });
     if (!f) return res.status(404).json({ error: 'Foto não encontrada' });
@@ -389,17 +407,17 @@ module.exports = (prisma) => {
   }));
 
   // Documentos (links ou arquivos)
-  r.post('/:id/documentos', upload.single('arquivo'), asyncHandler(async (req, res) => {
+  r.post('/:codigo/documentos', upload.single('arquivo'), asyncHandler(async (req, res) => {
     const { tipo = 'outro', nome } = req.body;
     try {
-      await imovelOu404(+req.params.id);
+      await imovelOu404(req.ativoId);
       if (!DOC_TIPOS.includes(tipo)) fail('Tipo de documento inválido');
       const url = urlHttp(req.body.url);
       if (!url && !req.file) fail('Envie um arquivo ou informe um link');
       const documento = await prisma.$transaction(async (tx) => {
-        const ultimo = await tx.imovelDocumento.aggregate({ where: { imovelId: +req.params.id }, _max: { ordem: true } });
+        const ultimo = await tx.imovelDocumento.aggregate({ where: { imovelId: req.ativoId }, _max: { ordem: true } });
         return tx.imovelDocumento.create({
-          data: { imovelId: +req.params.id, tipo, nome: String(nome || '').trim() || req.file?.originalname || url, url, arquivo: req.file?.filename || null, ordem: (ultimo._max.ordem ?? -1) + 1 },
+          data: { imovelId: req.ativoId, tipo, nome: String(nome || '').trim() || req.file?.originalname || url, url, arquivo: req.file?.filename || null, ordem: (ultimo._max.ordem ?? -1) + 1 },
         });
       });
       res.json(documento);
@@ -410,8 +428,8 @@ module.exports = (prisma) => {
   }));
 
   // A lista completa impede que uma aba antiga apague a ordem de documentos novos.
-  r.put('/:id/documentos/ordem', asyncHandler(async (req, res) => {
-    const imovelId = +req.params.id;
+  r.put('/:codigo/documentos/ordem', asyncHandler(async (req, res) => {
+    const imovelId = req.ativoId;
     const ids = req.body.ids;
     if (!Array.isArray(ids) || ids.some(id => !Number.isSafeInteger(id) || id < 1) || new Set(ids).size !== ids.length) fail('Ordem de documentos inválida');
     await prisma.$transaction(async tx => {
@@ -425,16 +443,16 @@ module.exports = (prisma) => {
     res.json({ ok: true });
   }));
 
-  r.patch('/:id/documentos/:docId', asyncHandler(async (req, res) => {
+  r.patch('/:codigo/documentos/:docId', asyncHandler(async (req, res) => {
     const nome = typeof req.body.nome === 'string' ? req.body.nome.trim() : '';
     if (!nome || nome.length > 255) fail('Informe um nome de até 255 caracteres');
-    const doc = await prisma.imovelDocumento.findFirst({ where: { id: +req.params.docId, imovelId: +req.params.id } });
+    const doc = await prisma.imovelDocumento.findFirst({ where: { id: +req.params.docId, imovelId: req.ativoId } });
     if (!doc) return res.status(404).json({ error: 'Documento não encontrado' });
     res.json(await prisma.imovelDocumento.update({ where: { id: doc.id }, data: { nome } }));
   }));
 
-  r.delete('/:id/documentos/:docId', asyncHandler(async (req, res) => {
-    const imovelId = +req.params.id;
+  r.delete('/:codigo/documentos/:docId', asyncHandler(async (req, res) => {
+    const imovelId = req.ativoId;
     const d = await prisma.imovelDocumento.findFirst({ where: { id: +req.params.docId, imovelId } });
     if (d) {
       await prisma.imovelDocumento.delete({ where: { id: d.id } });
@@ -444,15 +462,15 @@ module.exports = (prisma) => {
   }));
 
   // Despesas — financeiro: restrito a admin em todas as operações
-  r.get('/:id/despesas', requireRole('admin'), asyncHandler(async (req, res) => {
+  r.get('/:codigo/despesas', requireRole('admin'), asyncHandler(async (req, res) => {
     res.json(await prisma.imovelDespesa.findMany({
-      where: { imovelId: +req.params.id },
+      where: { imovelId: req.ativoId },
       orderBy: { criadoEm: 'desc' },
     }));
   }));
 
-  r.post('/:id/despesas', requireRole('admin'), asyncHandler(async (req, res) => {
-    const imovelId = +req.params.id;
+  r.post('/:codigo/despesas', requireRole('admin'), asyncHandler(async (req, res) => {
+    const imovelId = req.ativoId;
     const imovel = await prisma.imovel.findUnique({ where: { id: imovelId } });
     if (!imovel) return res.status(404).json({ error: 'Imóvel não encontrado' });
     const { descricao, valor, data } = req.body || {};
@@ -486,8 +504,8 @@ module.exports = (prisma) => {
   }));
 
   // Estorno preserva histórico: marca o lançamento, não apaga
-  r.post('/:id/despesas/:despesaId/estornar', requireRole('admin'), asyncHandler(async (req, res) => {
-    const imovelId = +req.params.id;
+  r.post('/:codigo/despesas/:despesaId/estornar', requireRole('admin'), asyncHandler(async (req, res) => {
+    const imovelId = req.ativoId;
     const { motivo } = req.body || {};
     const d = await prisma.imovelDespesa.findFirst({ where: { id: +req.params.despesaId, imovelId } });
     if (!d) return res.status(404).json({ error: 'Despesa não encontrada' });
@@ -499,15 +517,15 @@ module.exports = (prisma) => {
   }));
 
   // Despesa não é apagada — o histórico financeiro é preservado via estorno
-  r.delete('/:id/despesas/:despesaId', requireRole('admin'), asyncHandler(async (req, res) => {
-    const d = await prisma.imovelDespesa.findFirst({ where: { id: +req.params.despesaId, imovelId: +req.params.id } });
+  r.delete('/:codigo/despesas/:despesaId', requireRole('admin'), asyncHandler(async (req, res) => {
+    const d = await prisma.imovelDespesa.findFirst({ where: { id: +req.params.despesaId, imovelId: req.ativoId } });
     if (!d) return res.status(404).json({ error: 'Despesa não encontrada' });
     return res.status(409).json({ error: 'Lançamentos financeiros não são excluídos. Use o estorno para reverter.' });
   }));
 
   // Inteligência de mercado
-  r.post('/:id/analise', asyncHandler(async (req, res) => {
-    const i = await prisma.imovel.findUnique({ where: { id: +req.params.id } });
+  r.post('/:codigo/analise', asyncHandler(async (req, res) => {
+    const i = await prisma.imovel.findUnique({ where: { id: req.ativoId } });
     if (!i) return res.status(404).json({ error: 'Não encontrado' });
     aquecerLocalizacao(i); // o relatório usa o entorno da rua: a consulta (lenta) começa já
     const a = await gerarAnalise(i);

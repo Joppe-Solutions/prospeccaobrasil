@@ -8,11 +8,11 @@ import { canonicoDe, iguais, limpar, montarTexto, normalizarEntrada, paraTexto, 
 function NumeroMascarado({ value, onChange, onBlur, decimais = 2, fixo = false, prefixo = '', ...props }) {
   const ref = useRef(null);
   const alvo = useRef(null);
-  const [texto, setTexto] = useState(() => paraTexto(value, { decimais }));
+  const [texto, setTexto] = useState(() => paraTexto(value, { decimais, fixo }));
 
   // Valor alterado de fora (cadastro carregado, ABL sugerida pela soma): reexibe formatado
   useEffect(() => {
-    if (!iguais(canonicoDe(limpar(texto, decimais)), value)) setTexto(paraTexto(value, { decimais }));
+    if (!iguais(canonicoDe(limpar(texto, decimais)), value)) setTexto(paraTexto(value, { decimais, fixo }));
   }, [value]);
 
   useLayoutEffect(() => {

@@ -8,7 +8,7 @@ export const MENU = [
     { rotulo: 'Clientes', caminho: '/empresas', icone: 'fa-store' },
     { rotulo: 'Executivos comerciais', caminho: '/executivos-comerciais', icone: 'fa-users' },
     { rotulo: 'Leads', caminho: '/leads', icone: 'fa-bullseye' },
-    { rotulo: 'Proprietários e operadores', caminho: '/proprietarios', icone: 'fa-id-card' },
+    { rotulo: 'Proprietários e Operadores', caminho: '/proprietarios', icone: 'fa-id-card' },
   ] },
   { tipo: 'grupo', rotulo: 'Conhecimento', icone: 'fa-book', subitens: [
     { rotulo: 'Glossário de Varejo', caminho: '/glossario', icone: 'fa-book-open' },

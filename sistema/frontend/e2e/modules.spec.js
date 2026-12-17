@@ -9,7 +9,7 @@ const MODULES = [
   { path: '/empresas', grupo: 'Cadastros', label: 'Clientes', marker: 'Empresa E2E' },
   { path: '/executivos-comerciais', grupo: 'Cadastros', label: 'Executivos comerciais', marker: 'Parceiro E2E' },
   { path: '/leads', grupo: 'Cadastros', label: 'Leads', marker: 'Lead E2E' },
-  { path: '/proprietarios', grupo: 'Cadastros', label: 'Proprietários e operadores', marker: 'Proprietário E2E' },
+  { path: '/proprietarios', grupo: 'Cadastros', label: 'Proprietários e Operadores', marker: 'Proprietário E2E' },
   { path: '/glossario', grupo: 'Conhecimento', label: 'Glossário de Varejo', marker: 'Glossário de Varejo' },
   { path: '/inteligencia', grupo: 'Conhecimento', label: 'Inteligência de Mercado', marker: 'Relatórios por imóvel' },
   { path: '/benchmark', grupo: 'Conhecimento', label: 'Benchmark', marker: 'Rental rate' },
@@ -142,7 +142,7 @@ test('exclusões pela tela: imóvel no detalhe e cliente na lista (admin)', asyn
   const errors = watchErrors(page);
   const api = (method, url, body) => page.evaluate(async ([m, u, b]) => (await fetch(u, { method: m, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('pb_token')}` }, body: b ? JSON.stringify(b) : undefined })).json(), [method, url, body]);
   const imovel = await api('POST', '/api/imoveis', { codigo: 'PB-DEL', endereco: 'Rua Excluir E2E', cidade: 'Rio de Janeiro' });
-  await page.goto(`/imoveis/${imovel.id}`);
+  await page.goto(`/imoveis/${imovel.codigo}`);
   await page.getByRole('button', { name: 'Excluir', exact: true }).click();
   await expect(page.locator('.modal')).toContainText('não podem ser recuperados');
   await page.getByRole('button', { name: 'Excluir definitivamente' }).click();

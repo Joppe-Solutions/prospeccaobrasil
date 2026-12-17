@@ -1,3 +1,4 @@
+import { caminhoAtivo, categorias as CATEGORIAS, ehTerreno } from '../lib/ativos';
 import DimensoesTerreno, { camposTerreno } from './DimensoesTerreno';
 import { useEffect, useRef, useState } from 'react';
 import Selecao from '../components/Selecao';
@@ -14,7 +15,6 @@ import EmpresaVinculo from '../components/EmpresaVinculo';
 import { avisar } from '../lib/avisos';
 import { avisoClientes } from '../lib/bairros';
 
-const CATEGORIAS = { loja: 'Loja', predio: 'Prédio', terreno: 'Terreno', outro: 'Outro' };
 
 const SELECTS = {
   tipo: Object.entries(TIPOS_IMOVEL),
@@ -74,7 +74,7 @@ function Dimensoes({ form, setForm, ablAuto, setAblAuto }) {
       <ul className="wz-areas" aria-labelledby="wz-areas-label">
         {areas.map((a, index) => <li key={index}>
           <input aria-label={`Nome da área ${index + 1}`} list="wz-areas-sugestoes" placeholder="Ex.: 2º piso" maxLength={60} value={a.nome} onChange={e => editar(index, 'nome', e.target.value)} required={a.area !== '' && a.area != null} />
-          <DecimalInput aria-label={`Metragem da área ${index + 1} (m²)`} placeholder="m²" value={a.area ?? ''} onChange={v => editar(index, 'area', v)} required={!!a.nome.trim()} />
+          <DecimalInput fixo aria-label={`Metragem da área ${index + 1} (m²)`} placeholder="m²" value={a.area ?? ''} onChange={v => editar(index, 'area', v)} required={!!a.nome.trim()} />
           <button type="button" className="icon-button" aria-label={`Remover área ${index + 1}`} onClick={() => setAreas(areas.filter((_, n) => n !== index))}><Trash size={16} /></button>
         </li>)}
       </ul>
@@ -83,7 +83,7 @@ function Dimensoes({ form, setForm, ablAuto, setAblAuto }) {
     </div>
     <div className="wz-field">
       <label htmlFor="wz-areaTotal">Área Bruta Locável — ABL (m²)</label>
-      <DecimalInput id="wz-areaTotal" value={form.areaTotal ?? ''} onChange={v => { setAblAuto(false); setForm(f => ({ ...f, areaTotal: v })); }} />
+      <DecimalInput fixo id="wz-areaTotal" value={form.areaTotal ?? ''} onChange={v => { setAblAuto(false); setForm(f => ({ ...f, areaTotal: v })); }} />
       {ablAuto
         ? <small>Sugerida pela soma das áreas acima. Você pode alterar.</small>
         : soma > 0 && soma !== Number(form.areaTotal)
@@ -129,7 +129,7 @@ function VinculoPessoa({ papel, value, onChange, lista, onCriado }) {
         <div className="wz-field"><label htmlFor={`${prefixo}-tipo`}>Tipo de pessoa</label><Selecao id={`${prefixo}-tipo`} value={nova.tipoPessoa} onChange={e => setNova(n => ({ ...n, tipoPessoa: e.target.value, documento: '' }))}><option value="pf">Pessoa física</option><option value="pj">Pessoa jurídica</option></Selecao></div>
         <div className="wz-field"><label htmlFor={`${prefixo}-nome`}>{nova.tipoPessoa === 'pj' ? 'Razão social' : 'Nome'}</label><input id={`${prefixo}-nome`} value={nova.nome} onChange={e => set('nome', e.target.value)} /></div>
         {operador && <div className="wz-field"><label htmlFor={`${prefixo}-marca`}>Marca / bandeira</label><input id={`${prefixo}-marca`} value={nova.marca} onChange={e => set('marca', e.target.value)} placeholder="Ex.: Farmácia Exemplo" /></div>}
-        <div className="wz-field"><label htmlFor={`${prefixo}-doc`}>{nova.tipoPessoa === 'pj' ? 'CNPJ' : 'CPF'}</label><input id={`${prefixo}-doc`} inputMode="numeric" value={nova.documento} onChange={e => set('documento', mascararDocumento(e.target.value, nova.tipoPessoa === 'pj' ? 'juridica' : 'fisica'))} /></div>
+        <div className="wz-field"><label htmlFor={`${prefixo}-doc`}>CPF/CNPJ</label><input id={`${prefixo}-doc`} inputMode="numeric" value={nova.documento} onChange={e => set('documento', mascararDocumento(e.target.value, nova.tipoPessoa === 'pj' ? 'juridica' : 'fisica'))} /></div>
         {nova.tipoPessoa === 'pj' && <EmpresaVinculo id={`${prefixo}-empresa`} className="wz-field" empresaId={nova.empresaId} empresaNome={nova.empresaNome} onChange={v => setNova(n => ({ ...n, ...v }))} />}
         <div className="wz-field"><label htmlFor={`${prefixo}-tel`}>Telefone</label><input id={`${prefixo}-tel`} value={nova.telefone} onChange={e => set('telefone', e.target.value)} /></div>
         <div className="wz-field"><label htmlFor={`${prefixo}-email`}>E-mail</label><input id={`${prefixo}-email`} type="email" value={nova.email} onChange={e => set('email', e.target.value)} /></div>
@@ -178,7 +178,7 @@ function VinculoParceiro({ value, onChange, lista, onCriado }) {
 function Field({ def, value, onChange, options }) {
   const selectOptions = def.optionsKey
     ? [['', 'Não vinculado'], ...(options[def.optionsKey] || []).map(o => [String(o.id), def.optionsKey === 'parceiros' ? [o.nome, TIPOS_PARCEIRO[o.tipo], registroProfissional(o)].filter(Boolean).join(' · ') : o.nome])]
-    : SELECTS[def.k];
+    : def.opcoes || SELECTS[def.k];
   return <div className={`wz-field ${def.full ? 'wz-full' : ''}`}>
     <label htmlFor={`wz-${def.k}`}>{def.l}{def.req && <span className="wz-required">*</span>}</label>
     {def.type === 'select'
@@ -186,13 +186,16 @@ function Field({ def, value, onChange, options }) {
       : def.type === 'textarea'
         ? <textarea id={`wz-${def.k}`} value={value || ''} onChange={e => onChange(e.target.value)} />
         : def.fmt
-          ? <CampoNumerico id={`wz-${def.k}`} formato={def.fmt} value={value ?? ''} onChange={onChange} required={def.req} />
+          ? <CampoNumerico id={`wz-${def.k}`} formato={def.fmt} fixo={def.fmt !== 'inteiro'} value={value ?? ''} onChange={onChange} required={def.req} />
           : <input id={`wz-${def.k}`} type={def.type || 'text'} placeholder={def.ph || ''} value={value ?? ''} onChange={e => onChange(e.target.value)} required={def.req} />}
   </div>;
 }
 
 export default function ImovelWizard({ terrenoInicial = false }) {
-  const { id } = useParams();
+  const { codigo } = useParams();
+  const base = terrenoInicial ? '/terrenos' : '/imoveis';
+  const caminho = codigo ? base + '/' + encodeURIComponent(codigo) : null;
+  const [naoEncontrado, setNaoEncontrado] = useState(false);
   const nav = useNavigate();
   const [form, setForm] = useState({ tipo: 'locacao', status: 'disponivel', categoria: terrenoInicial ? 'terreno' : 'loja', uf: 'RJ', proprietarioId: '', operadorId: '', parceiroId: '', areas: [{ nome: '', area: '' }] });
   const [ablAuto, setAblAuto] = useState(true);
@@ -201,9 +204,9 @@ export default function ImovelWizard({ terrenoInicial = false }) {
   const [fotos, setFotos] = useState([]);
   const [pendentes, setPendentes] = useState([]);
   const [capa, setCapa] = useState('');
-  const savedId = useRef(id ? +id : null);
+  const salvo = useRef(caminho);
   const seq = useRef(0);
-  const [loading, setLoading] = useState(!!id);
+  const [loading, setLoading] = useState(!!codigo);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
 
@@ -219,8 +222,8 @@ export default function ImovelWizard({ terrenoInicial = false }) {
   }, []);
 
   useEffect(() => {
-    if (!id) return;
-    api(`/imoveis/${id}`).then(data => {
+    if (!caminho) return;
+    api(caminho).then(data => {
       const areas = (data.areas || []).map(a => ({ nome: a.nome, area: a.area }));
       setForm({
         ...data, areas,
@@ -232,8 +235,8 @@ export default function ImovelWizard({ terrenoInicial = false }) {
       });
       setAblAuto(data.areaTotal == null || (areas.length > 0 && Number(data.areaTotal) === somaAreas(areas)));
       setFotos(data.fotos || []);
-    }).catch(e => setErr(e.message)).finally(() => setLoading(false));
-  }, [id]);
+    }).catch(e => { setNaoEncontrado(e.status === 404); setErr(e.message); }).finally(() => setLoading(false));
+  }, [caminho]);
 
   const pendentesRef = useRef(pendentes);
   pendentesRef.current = pendentes;
@@ -263,7 +266,9 @@ export default function ImovelWizard({ terrenoInicial = false }) {
     setPendentes(list => list.filter(p => { if (p.key === key) URL.revokeObjectURL(p.src); return p.key !== key; }));
   };
 
-  const terreno = form.categoria === 'terreno';
+  if (naoEncontrado) return <div className="empty"><h1>404 · Registro não encontrado</h1><a href={base}>Voltar à lista</a></div>;
+  const medida = v => v == null || v === '' ? '—' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const terreno = ehTerreno(form.categoria);
   const steps = [
     ...STEPS.map(step => ({
       ...step,
@@ -274,8 +279,8 @@ export default function ImovelWizard({ terrenoInicial = false }) {
         {step.id === 'vinculos' && <VinculoPessoa papel="proprietario" value={form.proprietarioId} lista={options.proprietarios} onCriado={criado('proprietario')} onChange={v => setForm(f => ({ ...f, proprietarioId: v }))} />}
         {step.id === 'vinculos' && <VinculoPessoa papel="operador" value={form.operadorId} lista={options.operadores} onCriado={criado('operador')} onChange={v => setForm(f => ({ ...f, operadorId: v }))} />}
         {step.id === 'vinculos' && <VinculoParceiro value={form.parceiroId} lista={options.parceiros} onCriado={p => setOptions(o => ({ ...o, parceiros: [...o.parceiros, p] }))} onChange={v => setForm(f => ({ ...f, parceiroId: v }))} />}
-        {step.fields.filter(def => !(terreno && ['areaUtil', 'peDireito'].includes(def.k)) && !(terrenoInicial && !id && def.k === 'categoria')).map(def => (
-          <Field key={def.k} def={def} value={form[def.k]} options={options}
+        {step.fields.filter(def => !(terreno && def.k === 'peDireito') && !(form.categoria === 'terreno' && def.k === 'areaUtil')).map(def => (
+          <Field key={def.k} def={def.k === 'categoria' ? { ...def, opcoes: SELECTS.categoria.filter(([k]) => ehTerreno(k) === terrenoInicial) } : def} value={form[def.k]} options={options}
             onChange={v => setForm(f => ({ ...f, [def.k]: v }))} />
         ))}
         {step.id === 'endereco' && <div className="wz-field wz-full">
@@ -310,7 +315,7 @@ export default function ImovelWizard({ terrenoInicial = false }) {
         sections={[
           { title: 'Identificação', items: [['Código', form.codigo], ['Título', form.titulo], ['Tipo', TIPOS_IMOVEL[form.tipo]], ['Categoria', CATEGORIAS[form.categoria] || form.categoria], ['Status', STATUS[form.status] || form.status]] },
           { title: 'Endereço', items: [['Logradouro', [form.endereco, form.numero].filter(Boolean).join(', ')], ['Bairro', form.bairro], ['Cidade/UF', [form.cidade, form.uf].filter(Boolean).join(' / ')], ['CEP', form.cep], ['Coordenadas', coord ? `${coord.lat}, ${coord.lon}` : '']] },
-          { title: 'Dimensões', items: terreno ? Object.entries(camposTerreno).map(([k, [nome]]) => [nome, form[k] === '' ? '—' : fmtNum(form[k])]) : [['ABL', form.areaTotal && `${fmtNum(form.areaTotal)} m²`], ['Área útil', form.areaUtil && `${fmtNum(form.areaUtil)} m²`], ['Áreas', form.areas.filter(a => a.nome.trim() && a.area !== '').map(a => `${a.nome.trim()}: ${fmtNum(a.area)} m²`).join(' · ')], ['Pé direito', form.peDireito && `${fmtNum(form.peDireito)} mts`], ['Frente', form.frenteImovel && `${fmtNum(form.frenteImovel)} mts`], ['Vagas', form.vagas], ['Acessibilidade', form.acessibilidade], ['Infraestrutura', form.infraestrutura], ['Restrições', form.restricoesUso]] },
+          { title: 'Dimensões', items: terreno ? [...Object.entries(camposTerreno).map(([k, [nome]]) => [nome, medida(form[k])]), ['Profundidade do Terreno (m)', medida(form.profundidade)], ...(form.categoria === 'terreno_galpao' ? [['Área útil (m²)', medida(form.areaUtil)]] : [])] : [['ABL', form.areaTotal && `${medida(form.areaTotal)} m²`], ['Área útil', form.areaUtil && `${medida(form.areaUtil)} m²`], ['Áreas', form.areas.filter(a => a.nome.trim() && a.area !== '').map(a => `${a.nome.trim()}: ${medida(a.area)} m²`).join(' · ')], ['Pé direito', form.peDireito && `${medida(form.peDireito)} mts`], ['Frente', form.frenteImovel && `${medida(form.frenteImovel)} mts`], ['Vagas', form.vagas], ['Acessibilidade', form.acessibilidade], ['Infraestrutura', form.infraestrutura], ['Restrições', form.restricoesUso]] },
           { title: 'Termos', items: [['CDU', form.cdu && `R$ ${fmtNum(form.cdu)}`], ['Aluguel', form.aluguel && `R$ ${fmtNum(form.aluguel)}`], ['IPTU', form.iptu && `R$ ${fmtNum(form.iptu)}`], ['Condomínio', form.condominio && `R$ ${fmtNum(form.condominio)}`], ['Carência (meses)', form.carenciaMeses], ['Preço de venda', form.precoVenda && `R$ ${fmtNum(form.precoVenda)}`], ['Contrato', form.periodoContrato]] },
           { title: 'Vínculos', items: [['Proprietário', propNome], ['Operador do ponto', operNome], ['Executivo comercial', parcNome], ['Descrição', form.descricao], ['Observações na apresentação', form.observacoes]] },
           { title: 'Fotos', items: [['Fotos', itensFoto.length ? `${itensFoto.length} ${itensFoto.length === 1 ? 'foto' : 'fotos'}${pendentes.length ? ` (${pendentes.length} a enviar)` : ''}` : '']] },
@@ -318,24 +323,25 @@ export default function ImovelWizard({ terrenoInicial = false }) {
   ];
 
   // Fotos são sincronizadas depois que o imóvel existe: remove, envia e define a capa.
-  async function salvarFotos(imovelId, originais) {
+  async function salvarFotos(rota, originais) {
     const mantidas = new Set(fotos.map(f => f.id));
-    for (const f of originais.filter(o => !mantidas.has(o.id))) await api(`/imoveis/${imovelId}/fotos/${f.id}`, { method: 'DELETE' });
-    const criadas = await enviarFotos(imovelId, pendentes.map(p => p.file));
+    for (const f of originais.filter(o => !mantidas.has(o.id))) await api(`${rota}/fotos/${f.id}`, { method: 'DELETE' });
+    const criadas = await enviarFotos(rota, pendentes.map(p => p.file));
     const enviadas = pendentes.map((p, n) => ({ key: p.key, id: criadas[n]?.id }));
     pendentes.forEach(p => URL.revokeObjectURL(p.src));
     setPendentes([]);
     const capaId = capaKey?.startsWith('e:') ? +capaKey.slice(2) : enviadas.find(e => e.key === capaKey)?.id;
-    if (capaId) await api(`/imoveis/${imovelId}/fotos/${capaId}/principal`, { method: 'POST' });
+    if (capaId) await api(`${rota}/fotos/${capaId}/principal`, { method: 'POST' });
   }
 
   async function submit() {
+    if (codigo && !form.id) return;
     setSaving(true); setErr('');
     try {
       const ponto = lerCoordenadas(form.coordenadas);
       const payload = {
         ...form,
-        ...(terreno ? { areaUtil: null, areas: [], peDireito: null } : {}),
+        ...(terreno ? { areaUtil: form.categoria === 'terreno' ? null : form.areaUtil, areas: [], peDireito: null } : {}),
         latitude: ponto ? ponto.lat : null,
         longitude: ponto ? ponto.lon : null,
         proprietarioId: form.proprietarioId === '' ? null : form.proprietarioId,
@@ -343,15 +349,15 @@ export default function ImovelWizard({ terrenoInicial = false }) {
         parceiroId: form.parceiroId === '' ? null : form.parceiroId,
       };
       // Se as fotos falharem depois de criar o imóvel, tentar de novo atualiza em vez de duplicar
-      const saved = savedId.current
-        ? await api(`/imoveis/${savedId.current}`, { method: 'PUT', body: JSON.stringify(payload) })
-        : await api('/imoveis', { method: 'POST', body: JSON.stringify(payload) });
-      savedId.current = saved.id;
-      const originais = id ? (await api(`/imoveis/${saved.id}`)).fotos : [];
-      await salvarFotos(saved.id, originais);
-      nav(`/${terreno ? 'terrenos' : 'imoveis'}/${saved.id}`, { replace: true });
+      const saved = salvo.current
+        ? await api(salvo.current, { method: 'PUT', body: JSON.stringify(payload) })
+        : await api(base, { method: 'POST', body: JSON.stringify(payload) });
+      salvo.current = caminhoAtivo(saved);
+      const originais = codigo ? (await api(salvo.current)).fotos : [];
+      await salvarFotos(salvo.current, originais);
+      nav(salvo.current, { replace: true });
       // Clientes que combinam com o imóvel: o aviso não atrasa nem impede o salvamento; a lista fica no detalhe
-      api(`/imoveis/${saved.id}/clientes-compativeis`)
+      api(`${salvo.current}/clientes-compativeis`)
         .then(r => { const texto = avisoClientes(r); if (texto) avisar(texto, { duracao: 9000 }); })
         .catch(() => {});
     } catch (e) { setErr(e.message); setSaving(false); throw e; }
@@ -359,9 +365,9 @@ export default function ImovelWizard({ terrenoInicial = false }) {
 
   return <FormWizard
     icon={Buildings}
-    title={terreno ? (id ? 'Editar terreno' : 'Novo terreno') : id ? 'Editar imóvel' : 'Novo imóvel'}
-    subtitle={id ? `Atualizando ${form.codigo || 'cadastro'}` : 'Cadastro de ponto comercial'}
+    title={terreno ? (codigo ? 'Editar terreno' : 'Novo terreno') : codigo ? 'Editar imóvel' : 'Novo imóvel'}
+    subtitle={codigo ? `Atualizando ${form.codigo || 'cadastro'}` : 'Cadastro de ponto comercial'}
     steps={steps} onClose={close} onSubmit={submit}
-    finishLabel={id ? 'Salvar alterações' : terreno ? 'Cadastrar terreno' : 'Cadastrar imóvel'}
+    finishLabel={codigo ? 'Salvar alterações' : terreno ? 'Cadastrar terreno' : 'Cadastrar imóvel'}
     loading={loading} submitting={saving} error={err} />;
 }

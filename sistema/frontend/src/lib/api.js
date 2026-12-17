@@ -15,7 +15,7 @@ export async function api(path, opts = {}) {
   });
   if (res.status === 401) { logout(); throw new Error('Sessão expirada'); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Erro ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `Erro ${res.status}`), { status: res.status });
   return data;
 }
 
@@ -50,12 +50,12 @@ export function mapsUrl(i) {
 }
 
 // Envia fotos de um imóvel (a API aceita 10 por requisição) e devolve as criadas, na ordem.
-export async function enviarFotos(imovelId, files) {
+export async function enviarFotos(caminho, files) {
   const criadas = [];
   for (let n = 0; n < files.length; n += 10) {
     const body = new FormData();
     files.slice(n, n + 10).forEach(f => body.append('fotos', f));
-    criadas.push(...await api(`/imoveis/${imovelId}/fotos`, { method: 'POST', body }));
+    criadas.push(...await api(`${caminho}/fotos`, { method: 'POST', body }));
   }
   return criadas;
 }

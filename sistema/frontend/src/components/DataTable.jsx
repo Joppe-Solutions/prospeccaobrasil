@@ -18,7 +18,7 @@ export default function DataTable({ onRowClick, columns, data = [], loading, err
   }, [data, columns, termo]);
 
   const nome = exportName?.replace(/\.csv$/, '');
-  const colunasExportacao = columns.filter(c => typeof c.header === 'string' && c.header.trim() && (c.exportValue || c.accessorFn || c.accessorKey)).map(c => ({ titulo: c.header, valor: item => c.exportValue ? c.exportValue(item) : valorDaColuna(c, item) }));
+  const colunasExportacao = columns.filter(c => typeof c.header === 'string' && c.header.trim() && (c.exportValue || c.accessorFn || c.accessorKey)).map(c => ({ titulo: c.header, pdf: c.exportPdf, valor: item => c.exportValue ? c.exportValue(item) : valorDaColuna(c, item) }));
   useFonteExportacao(nome, { nome, colunas: colunasExportacao, linhas, loading, error });
 
   return <div className={`data-table ${compact ? 'compact' : ''}`}>

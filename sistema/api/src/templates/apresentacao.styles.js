@@ -182,4 +182,13 @@ h3 { font:600 22px/1.2 var(--serif); margin:0 0 12px; }.details h3,.documents>.f
  .observacoes { margin:0 0 6px; }.observacoes h3 { margin-bottom:4px; }.observacoes p { font-size:9px; line-height:1.3; }
  .documents .doc-grid a { text-decoration:none; }
 }
+
+.sheet:not(.details) .contact:has(.qr-visita) { margin-top:10px; padding:8px 0; }
+.sheet:not(.details) .contact:has(.qr-visita)>div { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 20px; text-align:left; }
+.sheet:not(.details) .qr-visita { grid-area:1/2/6/3; text-align:center; font-size:9px; }
+.sheet:not(.details) .qr-visita img { display:block; width:78px; height:78px; margin:auto; }
+.sheet:not(.details) .contact:has(.qr-visita) h2 { font-size:21px; margin:0; }
+.linhas li.linha-util { position:relative; }
+.linhas li.linha-util::after { content:''; position:absolute; bottom:-3px; left:0; right:0; border-bottom:1px solid #ffffff65; }
+.painel .highlights .area-util { display:block; border-bottom:1px solid #ffffff65; padding-bottom:3px; }
 `;

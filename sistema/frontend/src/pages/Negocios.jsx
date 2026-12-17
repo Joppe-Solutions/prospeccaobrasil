@@ -126,14 +126,14 @@ export default function Negocios({ abrirHistorico }) {
     ...['receita','despesas','impostos','lucro'].map(k => ({ id: k, header: valores[k], accessorFn: l => l[k]/100, cell: ({row}) => moeda(row.original[k]) })),
   ];
   const novo = <button className="btn btn-primary" disabled={loading || !!(erro && !form && !taxas)} onClick={() => setForm({ ...padrao, aliquota: dados.taxas.locacao ?? 0 })}>Novo negócio</button>;
-  return <div className="collection-page">
+  return <div className="collection-page neg-page">
     <PageHeader title="Financeiro" description="Receitas, despesas e resultado por negócio. Clique no negócio para abrir a ficha." actions={<>
       <button className="btn btn-ghost" onClick={abrirHistorico}>Lançamentos avulsos</button>
       <button className="btn btn-outline" disabled={loading} onClick={() => setTaxas(Object.fromEntries(Object.keys(tipos).map(k => [k, dados.taxas[k] ?? 0])))}>Alíquotas</button>{novo}</>} />
     <div className="collection-stats neg-stats">{Object.entries({ receber: 'A receber', recebido: 'Recebido', pagar: 'A pagar', lucro: 'Lucro do mês · ' + mes.split('-').reverse().join('/') }).map(([k, label]) => <div key={k}><span><small>{label}</small><strong>{loading || (erro && !form && !taxas) ? '—' : moeda(totais[k])}</strong></span></div>)}</div>
     <section className="panel collection-panel">
       <DataTable onRowClick={l => setForm(l.n)} columns={colunas} data={linhas} exportName="negocios.csv" loading={loading} error={!form && !taxas ? erro : ''} emptyTitle="Nenhum negócio encontrado" emptyDescription="Cadastre um negócio ou ajuste os filtros." emptyAction={novo} searchPlaceholder="Buscar código, cliente ou imóvel..." toolbar={<>
-        <input type="month" aria-label="Mês do negócio" value={filtro.mes} onChange={e => filtrar({ ...filtro, mes: e.target.value })} />
+        <label className="field neg-mes">{!filtro.mes && <span aria-hidden="true">Todos os meses</span>}<input type="month" aria-label="Mês do negócio" value={filtro.mes} onChange={e => filtrar({ ...filtro, mes: e.target.value })} /></label>
         {[['tipo','Todos os tipos', tipos], ['parceiroId','Todos os executivos',opcoes(dados.parceiros)], ['status','Todos os status', estados]].map(([k,label,opts]) => <Selecao key={k} aria-label={label} value={filtro[k]} onChange={e => filtrar({ ...filtro, [k]: e.target.value })}><option value="">{label}</option>{Object.entries(opts).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</Selecao>)}
       </>} />
     </section>

@@ -44,7 +44,7 @@ export default function Leads() {
     setConv({ empresaId: '', empresaNome: lead.nome, criarOportunidade: true, imovelId: '' });
     setConverting(lead);
     try { setEmpresas(await api('/empresas')); } catch { /* selects são opcionais */ }
-    try { setImoveisDisp(await api('/imoveis')); } catch { /* idem */ }
+    try { setImoveisDisp(await api('/ativos')); } catch { /* idem */ }
   }
 
   async function converter(e) {
@@ -190,9 +190,9 @@ export default function Leads() {
       </form>
       {modal?.type === 'edit' && <div className="collection-modal-form" style={{ marginTop: 14 }}>
         <h3 style={{ fontSize: 14, margin: '0 0 8px' }}>Atividades</h3>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+        <div className="lead-atividade">
           <Selecao aria-label="Tipo de atividade" value={novaAtividade.tipo} onChange={e => setNovaAtividade({ ...novaAtividade, tipo: e.target.value })}>{TIPOS_ATIVIDADE.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Selecao>
-          <input aria-label="Texto da atividade" style={{ flex: 1 }} value={novaAtividade.texto} onChange={e => setNovaAtividade({ ...novaAtividade, texto: e.target.value })} placeholder="Descreva o contato..." />
+          <div className="field"><input aria-label="Texto da atividade" value={novaAtividade.texto} onChange={e => setNovaAtividade({ ...novaAtividade, texto: e.target.value })} placeholder="Descreva o contato..." /></div>
           <button type="button" className="btn btn-ghost btn-sm" disabled={busy || !novaAtividade.texto.trim()} onClick={async () => {
             setBusy(true); setFormError('');
             try {

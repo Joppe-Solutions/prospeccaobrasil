@@ -7,7 +7,7 @@ module.exports = (prisma) => {
   r.use(auth);
 
   r.get('/', asyncHandler(async (req, res) => {
-    const resumo = { select: { id: true, codigo: true, endereco: true, numero: true, bairro: true } };
+    const resumo = { select: { id: true, categoria: true, codigo: true, endereco: true, numero: true, bairro: true } };
     const [imoveis, disponiveis, empresas, oportunidades, porStatus, recentes, semFoto, semAnalise, acoesAbertas] = await Promise.all([
       prisma.imovel.count(),
       prisma.imovel.count({ where: { status: 'disponivel' } }),
