@@ -1534,7 +1534,7 @@ test('código exato e categoria delimitam todo o ciclo do ativo', async () => {
   assert.equal((await req('DELETE', '/api'+errado, {token})).status, 404);
   assert.equal((await req('PUT', '/api'+url, {token,body:{categoria:'loja'}})).status,400);
   const html = (await req('GET', '/apresentacao'+url)).body;
-  assert.match(html, /Profundidade do terreno/);
+  assert.match(html, /Profundidade<\/b>/);
   assert.match(html, /27,35 m/);
   assert.match(html, /125,50 m²/);
   assert.equal((await req('GET','/api/imoveis?categoria=terreno_galpao',{token})).body.length,0);

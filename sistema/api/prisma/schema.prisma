@@ -167,6 +167,7 @@ model Parceiro {
 }
 
 model Imovel {
+  areaLoteOriginal Decimal? @map("area_lote_original")
   areaConstruida Decimal? @map("area_construida")
   profundidade Decimal?
   perimetro Decimal?

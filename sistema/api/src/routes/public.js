@@ -6,7 +6,7 @@ const { documentoPublico } = require('../lib/publicDocs');
 
 const CAMPOS_PUBLICOS = [
   'id', 'codigo', 'titulo', 'tipo', 'categoria', 'status', 'endereco', 'numero', 'complemento',
-  'bairro', 'cidade', 'uf', 'cep', 'latitude', 'longitude', 'areaTotal', 'areaUtil', 'profundidade', 'perimetro', 'areaRecuo', 'areaConstruida', 'pisoAreaVenda',
+  'bairro', 'cidade', 'uf', 'cep', 'latitude', 'longitude', 'areaTotal', 'areaUtil', 'profundidade', 'perimetro', 'areaRecuo', 'areaConstruida', 'areaLoteOriginal', 'pisoAreaVenda',
   'jirau', 'mezanino', 'peDireito', 'frenteImovel', 'vagas', 'acessibilidade', 'cdu', 'aluguel',
   'condominio', 'iptu', 'precoVenda', 'periodoContrato', 'googleMapsUrl', 'descricao', 'atualizadoEm',
 ];

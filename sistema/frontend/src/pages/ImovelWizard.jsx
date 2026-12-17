@@ -228,6 +228,7 @@ export default function ImovelWizard({ terrenoInicial = false }) {
       const areas = (data.areas || []).map(a => ({ nome: a.nome, area: a.area }));
       setForm({
         ...data, areas,
+        frenteImovel: data.medidasTerreno ? JSON.parse(data.medidasTerreno).largura ?? data.frenteImovel : data.frenteImovel,
         proprietarioId: data.proprietarioId ?? '',
         operadorId: data.operadorId ?? '',
         parceiroId: data.parceiroId ?? '',
@@ -280,7 +281,7 @@ export default function ImovelWizard({ terrenoInicial = false }) {
         {step.id === 'vinculos' && <VinculoPessoa papel="proprietario" value={form.proprietarioId} lista={options.proprietarios} onCriado={criado('proprietario')} onChange={v => setForm(f => ({ ...f, proprietarioId: v }))} />}
         {step.id === 'vinculos' && <VinculoPessoa papel="operador" value={form.operadorId} lista={options.operadores} onCriado={criado('operador')} onChange={v => setForm(f => ({ ...f, operadorId: v }))} />}
         {step.id === 'vinculos' && <VinculoParceiro value={form.parceiroId} lista={options.parceiros} onCriado={p => setOptions(o => ({ ...o, parceiros: [...o.parceiros, p] }))} onChange={v => setForm(f => ({ ...f, parceiroId: v }))} />}
-        {step.fields.filter(def => !(terreno && def.k === 'peDireito') && !(form.categoria === 'terreno' && def.k === 'areaUtil')).map(def => (
+        {step.fields.filter(def => !(terreno && ['peDireito','frenteImovel'].includes(def.k)) && !(form.categoria === 'terreno' && def.k === 'areaUtil')).map(def => (
           <Field key={def.k} def={def.k === 'categoria' ? { ...def, opcoes: SELECTS.categoria.filter(([k]) => ehTerreno(k) === terrenoInicial) } : def} value={form[def.k]} options={options}
             onChange={v => setForm(f => ({ ...f, [def.k]: v }))} />
         ))}
@@ -316,7 +317,7 @@ export default function ImovelWizard({ terrenoInicial = false }) {
         sections={[
           { title: 'Identificação', items: [['Código', form.codigo], ['Título', form.titulo], ['Tipo', TIPOS_IMOVEL[form.tipo]], ['Categoria', CATEGORIAS[form.categoria] || form.categoria], ['Status', STATUS[form.status] || form.status]] },
           { title: 'Endereço', items: [['Logradouro', [form.endereco, form.numero].filter(Boolean).join(', ')], ['Bairro', form.bairro], ['Cidade/UF', [form.cidade, form.uf].filter(Boolean).join(' / ')], ['CEP', form.cep], ['Coordenadas', coord ? `${coord.lat}, ${coord.lon}` : '']] },
-          { title: 'Dimensões', items: terreno ? [...Object.entries(camposTerreno).map(([k, [nome]]) => [nome, medida(k === "areaRemanescente" ? remanescente(form) : form[k])]), ['Profundidade do Terreno (m)', medida(form.profundidade)], ...(form.categoria === 'terreno_galpao' ? [['Área útil (m²)', medida(form.areaUtil)]] : [])] : [['ABL', form.areaTotal && `${medida(form.areaTotal)} m²`], ['Área útil', form.areaUtil && `${medida(form.areaUtil)} m²`], ['Áreas', form.areas.filter(a => a.nome.trim() && a.area !== '').map(a => `${a.nome.trim()}: ${medida(a.area)} m²`).join(' · ')], ['Pé direito', form.peDireito && `${medida(form.peDireito)} mts`], ['Frente', form.frenteImovel && `${medida(form.frenteImovel)} mts`], ['Vagas', form.vagas], ['Acessibilidade', form.acessibilidade], ['Infraestrutura', form.infraestrutura], ['Restrições', form.restricoesUso]] },
+          { title: 'Dimensões', items: terreno ? [...Object.entries(camposTerreno).map(([k, [nome]]) => [nome, medida(k === "areaRemanescente" ? remanescente(form) : form[k])]), ...(form.categoria === 'terreno_galpao' ? [['Área útil (m²)', medida(form.areaUtil)]] : [])] : [['ABL', form.areaTotal && `${medida(form.areaTotal)} m²`], ['Área útil', form.areaUtil && `${medida(form.areaUtil)} m²`], ['Áreas', form.areas.filter(a => a.nome.trim() && a.area !== '').map(a => `${a.nome.trim()}: ${medida(a.area)} m²`).join(' · ')], ['Pé direito', form.peDireito && `${medida(form.peDireito)} mts`], ['Frente', form.frenteImovel && `${medida(form.frenteImovel)} mts`], ['Vagas', form.vagas], ['Acessibilidade', form.acessibilidade], ['Infraestrutura', form.infraestrutura], ['Restrições', form.restricoesUso]] },
           { title: 'Termos', items: [['CDU', form.cdu && `R$ ${fmtNum(form.cdu)}`], ['Aluguel', form.aluguel && `R$ ${fmtNum(form.aluguel)}`], ['IPTU', form.iptu && `R$ ${fmtNum(form.iptu)}`], ['Condomínio', form.condominio && `R$ ${fmtNum(form.condominio)}`], ['Carência (meses)', form.carenciaMeses], ['Preço de venda', form.precoVenda && `R$ ${fmtNum(form.precoVenda)}`], ['Contrato', form.periodoContrato]] },
           { title: 'Vínculos', items: [['Proprietário', propNome], ['Operador do ponto', operNome], ['Executivo comercial', parcNome], ['Descrição', form.descricao], ['Observações na apresentação', form.observacoes]] },
           { title: 'Fotos', items: [['Fotos', itensFoto.length ? `${itensFoto.length} ${itensFoto.length === 1 ? 'foto' : 'fotos'}${pendentes.length ? ` (${pendentes.length} a enviar)` : ''}` : '']] },

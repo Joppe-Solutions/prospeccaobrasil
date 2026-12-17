@@ -147,9 +147,9 @@ export default function ImovelDetalhe() {
   const padrao = ehTerreno(i.categoria) ? [...DOC_PADRAO, ['pre_analise', 'Pré-Análise']] : DOC_PADRAO;
   const m2 = v => fmtNum(v, 'm²');
   const dimensoes = [
-    ...(ehTerreno(i.categoria) ? [['Área total do terreno', m2(i.areaTotal)], ['Área de recuo', m2(i.areaRecuo)], ['Área remanescente', m2(remanescente(i))], ['Área construída', m2(i.areaConstruida)], ['Profundidade do terreno', fmtNum(i.profundidade, 'm')], ...(i.categoria === 'terreno_galpao' ? [['Área útil', m2(i.areaUtil)]] : []), ['Perímetro', fmtNum(i.perimetro, 'm')]] : [['Área Bruta Locável (ABL)', m2(i.areaTotal)], ['Área útil', m2(i.areaUtil)]]),
+    ...(ehTerreno(i.categoria) ? [['Área total do lote original', m2(i.areaLoteOriginal ?? i.areaTotal)], ...(i.areaLoteOriginal != null && Number(i.areaLoteOriginal) !== Number(i.areaTotal) ? [['Área total do terreno', m2(i.areaTotal)]] : []), ['Área de recuo', m2(i.areaRecuo)], ['Área remanescente', m2(remanescente(i))], ['Área edificada', m2(i.areaConstruida)], ['Largura', fmtNum(i.medidasTerreno ? JSON.parse(i.medidasTerreno).largura ?? i.frenteImovel : i.frenteImovel, 'm')], ['Profundidade', fmtNum(i.profundidade, 'm')], ['Perímetro', fmtNum(i.perimetro, 'm')], ...(i.categoria === 'terreno_galpao' ? [['Área útil', m2(i.areaUtil)]] : [])] : [['Área Bruta Locável (ABL)', m2(i.areaTotal)], ['Área útil', m2(i.areaUtil)]]),
     ...(i.areas || []).map(a => [a.nome, m2(a.area)]),
-    ['Pé direito', fmtNum(i.peDireito, 'mts')], ['Frente', fmtNum(i.frenteImovel, 'mts')], ['Vagas', fmtNum(i.vagas)],
+    ['Pé direito', fmtNum(i.peDireito, 'mts')], ...(ehTerreno(i.categoria) ? [] : [['Frente', fmtNum(i.frenteImovel, 'mts')]]), ['Vagas', fmtNum(i.vagas)],
     ['Acessibilidade', i.acessibilidade || '—'], ['Infraestrutura', i.infraestrutura || '—'], ['Restrições de uso', i.restricoesUso || '—'],
   ];
   const termos = [

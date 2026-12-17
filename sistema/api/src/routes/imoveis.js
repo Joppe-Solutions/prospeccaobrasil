@@ -24,14 +24,14 @@ const DWG_MIME = new Set(['application/acad', 'application/x-acad', 'application
 const IMOVEL_FIELDS = [
   'medidasTerreno', 'vagas', 'acessibilidade', 'infraestrutura', 'restricoesUso', 'luvas', 'valorPonto', 'carenciaMeses', 'codigo', 'titulo', 'tipo', 'categoria', 'status', 'endereco', 'numero', 'complemento',
   'bairro', 'cidade', 'uf', 'cep', 'latitude', 'longitude',
-  'profundidade', 'perimetro', 'areaRecuo', 'areaConstruida', 'areaTotal', 'areaUtil', 'pisoAreaVenda', 'jirau', 'mezanino', 'peDireito',
+  'profundidade', 'perimetro', 'areaRecuo', 'areaConstruida', 'areaLoteOriginal', 'areaTotal', 'areaUtil', 'pisoAreaVenda', 'jirau', 'mezanino', 'peDireito',
   'frenteImovel', 'cdu', 'aluguel', 'condominio', 'iptu', 'precoVenda',
   'periodoContrato', 'proprietario', 'telProprietario', 'proprietarioId', 'operadorId', 'parceiroId',
   'googleMapsUrl', 'googleDriveUrl', 'descricao', 'observacoes',
 ];
 const NUM_FIELDS = new Set([
   'vagas', 'luvas', 'valorPonto', 'carenciaMeses',
-  'profundidade', 'perimetro', 'areaRecuo', 'areaConstruida', 'areaTotal', 'areaUtil', 'pisoAreaVenda', 'jirau', 'mezanino', 'peDireito',
+  'profundidade', 'perimetro', 'areaRecuo', 'areaConstruida', 'areaLoteOriginal', 'areaTotal', 'areaUtil', 'pisoAreaVenda', 'jirau', 'mezanino', 'peDireito',
   'frenteImovel', 'cdu', 'aluguel', 'condominio', 'iptu', 'precoVenda',
   'latitude', 'longitude',
 ]);
@@ -112,14 +112,16 @@ module.exports = (prisma, tipoAtivo) => {
         try { medidas = JSON.parse(item.medidasTerreno); } catch { fail('Medidas inválidas'); }
         if (!medidas || typeof medidas !== 'object') fail('Medidas inválidas');
         if ('profundidade' in d) medidas.profundidade = d.profundidade;
+        if ('frenteImovel' in d && !('medidasTerreno' in d)) medidas.largura = d.frenteImovel;
+        d.frenteImovel = Number(medidas.largura);
         d.profundidade = Number(medidas.profundidade);
         d.medidasTerreno = JSON.stringify(medidas);
         const resultado = (await import('../lib/terreno.mjs')).calcularTerreno(medidas);
         if (resultado.erro) fail(resultado.erro);
         Object.assign(d, resultado);
       } else if (item.areaTotal != null && Number(item.areaRecuo) > Number(item.areaTotal)) fail('O recuo excede a área total');
-    } else if (item.areaConstruida != null || item.profundidade != null || item.medidasTerreno || item.areaRecuo != null || item.perimetro != null) {
-      Object.assign(d, { areaConstruida: null, profundidade: null, medidasTerreno: null, areaRecuo: null, perimetro: null });
+    } else if (item.areaLoteOriginal != null || item.areaConstruida != null || item.profundidade != null || item.medidasTerreno || item.areaRecuo != null || item.perimetro != null) {
+      Object.assign(d, { areaLoteOriginal: null, areaConstruida: null, profundidade: null, medidasTerreno: null, areaRecuo: null, perimetro: null });
     }
     for (const [campo, papel, rotulo] of [['proprietarioId', 'proprietario', 'Proprietário'], ['operadorId', 'operador', 'Operador do ponto']]) {
       if (d[campo] == null) continue;

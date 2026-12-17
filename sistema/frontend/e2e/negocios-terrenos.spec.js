@@ -81,6 +81,9 @@ test('Terreno/Galpão com profundidade manual, área útil e pré-análise', asy
   await proximo();
   await d.locator('#profundidade').fill('46,2');
   await d.locator('#wz-areaUtil').fill('540');
+  await d.locator('#wz-areaLoteOriginal').fill('7200');
+  await d.locator('#largura').fill('50');
+  await d.locator('#wz-perimetro').fill('320');
   await d.locator('#wz-areaTotal').fill('6500');
   await d.locator('#wz-areaRecuo').fill('800');
   await d.locator('#wz-areaConstruida').fill('1070');
@@ -96,6 +99,8 @@ test('Terreno/Galpão com profundidade manual, área útil e pré-análise', asy
   await page.reload();
   await expect(page.getByRole('link', { name: 'estudo.pdf' })).toBeVisible();
   await page.goto('/apresentacao/terrenos/Gal-Z9%2F22');
+  await expect(page.locator('.ficha')).toContainText('7.200,00 m²');
+  await expect(page.locator('.ficha .bloco').last().locator('.rot b')).toHaveText(['Área total do lote original','Área de recuo','Área remanescente','Área edificada','Largura','Profundidade','Perímetro','Área útil']);
   await expect(page.locator('.ficha')).toContainText('46,20 m');
   await expect(page.locator('.ficha')).toContainText('540,00 m²');
   await expect(page.locator('.doc-grid a')).toHaveCount(0);

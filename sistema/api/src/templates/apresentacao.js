@@ -156,13 +156,16 @@ function renderApresentacao(i, qrData, { completa = false, mapa = null, contexto
   const areas = (i.areas || []).map(a => ['area', a.nome, '', measure(a.area)]);
   const terreno = ['terreno', 'terreno_galpao'].includes(i.categoria);
   const dimensions = [...(terreno ? [
-    ['area', 'Área total do terreno', '', measure(i.areaTotal)],
+    ['area', 'Área total do lote original', '', measure(i.areaLoteOriginal ?? i.areaTotal)],
     ['area', 'Área de recuo', '', measure(i.areaRecuo)],
     ['area', 'Área remanescente', '', measure(present(i.areaTotal) && present(i.areaRecuo) ? Math.round((Number(i.areaTotal) - Number(i.areaRecuo))*100)/100 : null)],
-    ['area', 'Área construída', '', measure(i.areaConstruida)],
-    ...(i.categoria === 'terreno_galpao' ? [['area', 'Área útil', '', measure(i.areaUtil)]] : []), ['area', 'Profundidade do terreno', '', measure(i.profundidade, 'm')], ['area', 'Perímetro', '', measure(i.perimetro, 'm')]] : [['area', 'Área útil', '', measure(i.areaUtil)]]),
+    ['area', 'Área edificada', '', measure(i.areaConstruida)],
+    ['ponto', 'Largura', '', measure(i.medidasTerreno ? JSON.parse(i.medidasTerreno).largura ?? i.frenteImovel : i.frenteImovel, 'm')],
+    ['area', 'Profundidade', '', measure(i.profundidade, 'm')],
+    ['area', 'Perímetro', '', measure(i.perimetro, 'm')],
+    ...(i.categoria === 'terreno_galpao' ? [['area', 'Área útil', '', measure(i.areaUtil)]] : [])] : [['area', 'Área útil', '', measure(i.areaUtil)]]),
     ...(areas.length ? areas : [['area', 'Piso / área de venda', '', measure(i.pisoAreaVenda)], ['area', 'Jirau', '', measure(i.jirau)], ['area', 'Mezanino', '', measure(i.mezanino)]]),
-    ['ponto', terreno ? 'Frente do terreno' : 'Frente de loja', '', measure(i.frenteImovel, 'mts')], ['altura', 'Pé-direito loja', '', measure(i.peDireito, 'mts')], ...(present(i.vagas) ? [['vagas', 'Vagas', 'Estacionamento', String(i.vagas)]] : [])]
+    ...(terreno ? [] : [['ponto', 'Frente de loja', '', measure(i.frenteImovel, 'mts')]]), ['altura', 'Pé-direito loja', '', measure(i.peDireito, 'mts')], ...(present(i.vagas) ? [['vagas', 'Vagas', 'Estacionamento', String(i.vagas)]] : [])]
     // Medida não cadastrada não vira linha vazia (a ABL aparece só no destaque da primeira folha)
     .filter(([, , , value]) => value !== 'Não informada');
   const base = sale ? i.precoVenda : i.aluguel;
