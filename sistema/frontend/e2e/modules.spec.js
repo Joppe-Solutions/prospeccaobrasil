@@ -11,7 +11,7 @@ const MODULES = [
   { path: '/leads', grupo: 'Cadastros', label: 'Leads', marker: 'Lead E2E' },
   { path: '/proprietarios', grupo: 'Cadastros', label: 'Proprietários e Operadores', marker: 'Proprietário E2E' },
   { path: '/glossario', grupo: 'Conhecimento', label: 'Glossário de Varejo', marker: 'Glossário de Varejo' },
-  { path: '/inteligencia', grupo: 'Conhecimento', label: 'Inteligência de Mercado', marker: 'Relatórios por imóvel' },
+  { path: '/inteligencia', grupo: 'Conhecimento', label: 'Flash de Mercado', marker: 'Relatórios por imóvel' },
   { path: '/benchmark', grupo: 'Conhecimento', label: 'Benchmark', marker: 'Rental rate' },
   { path: '/modelos-contratos', grupo: 'Conhecimento', label: 'Modelos de contratos', marker: 'Biblioteca de modelos' },
   { path: '/oportunidades', label: 'Ações das operações', marker: null },

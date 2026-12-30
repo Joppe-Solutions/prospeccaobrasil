@@ -34,7 +34,7 @@ function locationUrl(i) {
   return MAPS_AUTO + encodeURIComponent([address(i), i.bairro, i.cidade, i.uf, i.cep].filter(Boolean).join(', '));
 }
 const labels = {
-  pre_analise: 'Pré-Análise', planta: 'Planta do imóvel', dwg: 'Planta DWG', outro: 'Outro documento', inteligencia: 'Inteligência de mercado', rgi: 'RGI / Habite-se',
+  pre_analise: 'Pré-Análise', planta: 'Planta do imóvel', dwg: 'Planta DWG', outro: 'Outro documento', inteligencia: 'Flash de Mercado', rgi: 'RGI', habite_se: 'Habite-se',
   avcb: 'AVCB', convencao: 'Convenção de condomínio', regimento: 'Regimento interno', iptu_doc: 'IPTU',
 };
 const statuses = { disponivel: 'Disponível', em_analise: 'Em análise', concluido: 'Concluído' };
@@ -53,7 +53,7 @@ function mapFigure(i, m) {
   return `<figure class="hero-map"><a class="map" href="${esc(locationUrl(i))}" target="_blank" rel="noopener noreferrer" aria-label="Abrir a localização do imóvel no Google Maps">${corpo}</a><figcaption>${aproximada ? 'Localização aproximada' : 'Localização'}<span>${esc([i.bairro, i.cidade].filter(Boolean).join(' · '))}</span></figcaption></figure>`;
 }
 
-// Indicadores de inteligência territorial e comercial: moradores no raio de 1 km (setores do Censo IBGE Atualizado; sem eles, o bairro) e entorno (OpenStreetMap), no rodapé da 1ª folha. Só entra o que existe.
+// Indicadores de inteligência territorial e comercial: moradores no raio de 1 km (setores do Censo IBGE Atualizado; sem eles, o bairro) e entorno (OpenStreetMap), na 2ª folha (onde ficavam os documentos técnicos). Só entra o que existe.
 function contextSection(i, contexto) {
   const raio = contexto?.raio || null, bairro = contexto?.bairro || null;
   const b = raio || bairro, e = contexto?.entorno;
@@ -81,7 +81,7 @@ function infraSection(contexto) {
 }
 
 // Comércio, serviços e transporte em 1 km (OpenStreetMap): a mesma leitura da página
-// "O que existe ao redor do ponto" da inteligência de mercado — tabela de transporte e composição em rosca.
+// "O que existe ao redor do ponto" do Flash de Mercado — tabela de transporte e composição em rosca.
 function entornoSection(contexto) {
   const e = contexto?.entorno;
   if (!e || !e.total1000) return '';
@@ -95,6 +95,19 @@ function entornoSection(contexto) {
 <div class="transporte-box"><table class="transporte"><thead><tr><th>Transporte</th><th>Até 1 km</th></tr></thead><tbody>${(e.transporte || []).map(l => `<tr><td>${esc(l.rotulo)}</td><td>${int(l.r1000)}</td></tr>`).join('')}</tbody></table></div>
 ${fatias.length > 1 ? `<figure class="composicao"><figcaption>Composição do comércio e serviços</figcaption>${G.rosca({ fatias, centro: { valor: int(e.total1000), titulo: 'estabelecimentos' }, largura: 400, altura: 170, descricao: 'Composição do comércio e serviços em 1 km' })}</figure>` : ''}
 </div><p class="fine-print">Fonte: OpenStreetMap · mapeamento colaborativo: as contagens indicam o mínimo existente.</p></section>`;
+}
+
+// Concorrentes do segmento em 1 km (OpenStreetMap): só nas apresentações por segmento, na 2ª folha.
+// `seg.concorrentes` é a fotografia gravada ao gerar/regenerar ({ total, itens: [{ nome, dist }] }); sem ela, a seção não aparece.
+function concorrentesSection(seg) {
+  const c = seg?.concorrentes;
+  if (!c) return '';
+  const lista = (c.itens || []).slice(0, 8);
+  const total = Number(c.total) || 0;
+  return `<section class="concorrentes"><h3>Concorrentes em 1 km · ${esc(seg.nome)}</h3>
+<p class="concorrentes-resumo"><strong>${total.toLocaleString('pt-BR')}</strong> ${total === 1 ? 'concorrente mapeado' : 'concorrentes mapeados'} no raio de 1 km do imóvel${lista.length ? (total > lista.length ? ` · os ${lista.length} mais próximos:` : ':') : '.'}</p>
+${lista.length ? `<ul class="nearby">${lista.map((p, n) => `<li><span>${String(n + 1).padStart(2, '0')}</span><strong>${esc(p.nome || 'Estabelecimento sem nome no mapa')}</strong><em>${Number(p.dist).toLocaleString('pt-BR')} m</em></li>`).join('')}</ul>` : ''}
+<p class="fine-print">Fonte: OpenStreetMap · distâncias em linha reta a partir do imóvel; mapeamento colaborativo: a contagem indica o mínimo existente.</p></section>`;
 }
 
 // Ícones de traço (24×24) dos termos comerciais e das dimensões
@@ -118,13 +131,18 @@ const DOC_ICONES = {
   convencao: '<path d="M4 5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v15a2 2 0 0 0-2-2H4z"/><path d="M20 5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v15a2 2 0 0 1 2-2h6z"/>',
   regimento: '<rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 3h6v3H9z"/><path d="M8.5 11l1.5 1.5L13 9.5M8.5 16l1.5 1.5L13 14.5M15 12h1M15 17h1"/>',
   iptu_doc: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M12 12v6M10 13.5h3a1.5 1.5 0 0 1 0 3h-3"/>',
+  habite_se: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M9 14.5l2 2 4-4"/>',
 };
 const docIcone = tipo => `<i class="doc-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${DOC_ICONES[tipo] || DOC_ICONES.regimento}</svg></i>`;
 const icone = nome => `<i class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICONES[nome]}</svg></i>`;
 // [ícone, rótulo, subtítulo, valor] → cartão com ícone, rótulo e valor
-const linhaFicha = ([ic, rotulo, sub, valor]) => `<li${rotulo === 'Área útil' ? ' class="linha-util"' : ''}>${icone(ic)}<span class="rot"><b>${esc(rotulo)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><strong class="val">${esc(valor)}</strong></li>`;
+const linhaFicha = ([ic, rotulo, sub, valor]) => `<li${rotulo === 'Área Útil' ? ' class="linha-util"' : ''}>${icone(ic)}<span class="rot"><b>${esc(rotulo)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><strong class="val">${esc(valor)}</strong></li>`;
 
-function renderApresentacao(i, qrData, { completa = false, mapa = null, contexto = null, qrVisita = null } = {}) {
+function renderApresentacao(i, qrData, { completa = false, mapa = null, contexto = null, qrVisita = null, segmento = null } = {}) {
+  // Apresentação por segmento: mesmo documento, com o código do imóvel + sufixo e a seção de concorrentes na 2ª folha
+  const codigo = segmento?.codigo || i.codigo;
+  const caminho = segmento ? `${apresentacao(i)}/segmento/${encodeURIComponent(segmento.sufixo)}` : apresentacao(i);
+  const concorrentes = concorrentesSection(segmento);
   const sale = i.tipo === 'venda';
   const deal = { venda: 'Ativo comercial à venda', passagem_ponto: 'Passagem de ponto comercial' }[i.tipo] || 'Locação';
   const photos = (i.fotos || []).filter(f => f.arquivo);
@@ -163,7 +181,7 @@ function renderApresentacao(i, qrData, { completa = false, mapa = null, contexto
     ['ponto', 'Largura', '', measure(i.medidasTerreno ? JSON.parse(i.medidasTerreno).largura ?? i.frenteImovel : i.frenteImovel, 'm')],
     ['area', 'Profundidade', '', measure(i.profundidade, 'm')],
     ['area', 'Perímetro', '', measure(i.perimetro, 'm')],
-    ...(i.categoria === 'terreno_galpao' ? [['area', 'Área útil', '', measure(i.areaUtil)]] : [])] : [['area', 'Área útil', '', measure(i.areaUtil)]]),
+    ...(i.categoria === 'terreno_galpao' ? [['area', 'Área Útil', '', measure(i.areaUtil)]] : [])] : [['area', 'Área Útil', '', measure(i.areaUtil)]]),
     ...(areas.length ? areas : [['area', 'Piso / área de venda', '', measure(i.pisoAreaVenda)], ['area', 'Jirau', '', measure(i.jirau)], ['area', 'Mezanino', '', measure(i.mezanino)]]),
     ...(terreno ? [] : [['ponto', 'Frente de loja', '', measure(i.frenteImovel, 'mts')]]), ['altura', 'Pé-direito loja', '', measure(i.peDireito, 'mts')], ...(present(i.vagas) ? [['vagas', 'Vagas', 'Estacionamento', String(i.vagas)]] : [])]
     // Medida não cadastrada não vira linha vazia (a ABL aparece só no destaque da primeira folha)
@@ -174,29 +192,31 @@ function renderApresentacao(i, qrData, { completa = false, mapa = null, contexto
   const infra = infraSection(contexto);
   const entorno1km = entornoSection(contexto);
   const timbre = '<span class="spine" aria-hidden="true">Prospecção Brasil · Retail &amp; Real Estate · CJ 8762 / RJ</span><img class="sheet-mark" src="/images/monograma-pb.png" alt="" aria-hidden="true">';
-  const header = `<header class="document-header banner slim"><a href="https://prospeccaobrasil.com.br" aria-label="Prospecção Brasil"><img class="logo" src="/images/logo-wide.png" alt="Prospecção Brasil - Retail & Real Estate"></a><div class="reference"><span>Apresentação comercial</span><strong>${esc(i.codigo)}</strong></div></header>`;
-  const headerFirst = `<header class="document-header banner"><a href="https://prospeccaobrasil.com.br" aria-label="Prospecção Brasil"><img class="logo" src="/images/logo-wide.png" alt="Prospecção Brasil - Retail & Real Estate"></a><div class="header-right"><div class="reference"><span>Apresentação comercial</span><strong>${esc(i.codigo)}</strong></div><a class="qr" href="${esc(locationUrl(i))}" target="_blank" rel="noopener noreferrer"><img src="${esc(qrData)}" alt="QR code para abrir a localização do imóvel"><span>Ver localização ↗</span></a></div></header>`;
-  const hasDetails = Boolean(i.descricao?.trim() || i.observacoes?.trim() || docs.length || infra || entorno1km);
-  const footer = `<footer class="document-footer band"><div><strong>Prospecção Brasil</strong><span>Retail & Real Estate · CJ 8762 / RJ</span></div><div><span>Atualizado em ${esc(updated)}</span><span>${esc(i.codigo)} · prospeccaobrasil.com.br</span></div></footer>`;
+  const header = `<header class="document-header banner slim"><a href="https://prospeccaobrasil.com.br" aria-label="Prospecção Brasil"><img class="logo" src="/images/logo-wide.png" alt="Prospecção Brasil - Retail & Real Estate"></a><div class="reference"><span>Apresentação comercial</span><strong>${esc(codigo)}</strong></div></header>`;
+  const headerFirst = `<header class="document-header banner"><a href="https://prospeccaobrasil.com.br" aria-label="Prospecção Brasil"><img class="logo" src="/images/logo-wide.png" alt="Prospecção Brasil - Retail & Real Estate"></a><div class="header-right"><div class="reference"><span>Apresentação comercial</span><strong>${esc(codigo)}</strong></div><a class="qr" href="${esc(locationUrl(i))}" target="_blank" rel="noopener noreferrer"><img src="${esc(qrData)}" alt="QR code para abrir a localização do imóvel"><span>Ver localização ↗</span></a></div></header>`;
+  const hasDetails = Boolean(i.observacoes?.trim() || context || infra || entorno1km || concorrentes);
+  const footer = `<footer class="document-footer band"><div><strong>Prospecção Brasil</strong><span>Retail & Real Estate · CJ 8762 / RJ</span></div><div><span>Atualizado em ${esc(updated)}</span><span>${esc(codigo)} · prospeccaobrasil.com.br</span></div></footer>`;
   const visita = (cls = '') => `<section class="contact ${cls}"><div><span class="small-label">Conheça o imóvel</span><h2>Agende uma visita.</h2><p>Luiz Claudio P. · <a href="https://wa.me/5521998423232">(21) 9 9842-3232</a></p><a class="email" href="mailto:comercial@prospeccaobrasil.com.br">comercial@prospeccaobrasil.com.br</a><p class="fine-print">Visitas mediante agendamento prévio.</p>${qrVisita && cls === '' ? `<a class="qr-visita" href="${esc(whatsappUrl(i))}" target="_blank" rel="noopener noreferrer"><img src="${esc(qrVisita)}" alt="QR code para falar no WhatsApp sobre o imóvel"><span>Falar no WhatsApp</span></a>` : ''}</div></section>`;
-  const footerBand = `<footer class="document-footer band"><div><strong>Prospecção Brasil</strong><span>Retail & Real Estate · CJ 8762 / RJ</span></div><div><span>Atualizado em ${esc(updated)}</span><span>${esc(i.codigo)} · prospeccaobrasil.com.br</span></div></footer>`;
+  const footerBand = `<footer class="document-footer band"><div><strong>Prospecção Brasil</strong><span>Retail & Real Estate · CJ 8762 / RJ</span></div><div><span>Atualizado em ${esc(updated)}</span><span>${esc(codigo)} · prospeccaobrasil.com.br</span></div></footer>`;
   const title = i.titulo || address(i);
+  const descricao = i.descricao?.trim() || '';
+  const documentos = docs.length ? `<section class="documents"><h3>Documentos técnicos para consulta</h3><p class="fine-print digital-only">Toque ou clique em um documento para abri-lo em uma nova aba. Reunimos aqui os arquivos liberados para a sua análise.</p><p class="fine-print print-only">No PDF, clique no documento para abri-lo. Na versão impressa, solicite os arquivos à nossa equipe comercial.</p><ul class="doc-grid" style="--docs:${Math.min(docs.length, 7)}">${docs.map((d, n) => `<li class="${n > 6 ? 'digital-only' : ''}"><a href="${esc(d.href)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${esc(d.titulo)} em uma nova aba">${docIcone(d.tipo)}<strong>${esc(d.titulo)}</strong>${d.generico ? '' : `<small>${esc(labels[d.tipo])}</small>`}<span class="doc-abrir digital-only" aria-hidden="true">Abrir ↗</span></a></li>`).join('')}</ul>${docs.length > 7 ? '<p class="print-only fine-print">Seleção de documentos. Consulte a versão digital para ver todos.</p>' : ''}</section>` : '';
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title>${esc(i.codigo)} - Apresentação comercial</title><style>${styles}</style></head><body class="${completa ? 'complete' : 'compact'}">
-<nav class="toolbar" aria-label="Ações da apresentação"><div><strong>Apresentação do imóvel</strong><span>Documento A4 · pronto para compartilhar</span></div>${hasDetails ? `<a href="?formato=${completa ? 'resumo' : 'completa'}">${completa ? 'Ver só o resumo · 1 folha' : 'Ver completa · 2 folhas'}</a>` : ''}<a class="toolbar-pdf" href="${apresentacao(i)}/pdf${completa ? '' : '?formato=resumo'}" target="_blank" rel="noopener">Imprimir / Baixar PDF</a></nav>
+<title>${esc(codigo)} - Apresentação comercial</title><style>${styles}</style></head><body class="${completa ? 'complete' : 'compact'}">
+<nav class="toolbar" aria-label="Ações da apresentação"><div><strong>Apresentação do imóvel</strong><span>Documento A4 · pronto para compartilhar</span></div>${hasDetails ? `<a href="?formato=${completa ? 'resumo' : 'completa'}">${completa ? 'Ver só o resumo · 1 folha' : 'Ver completa · 2 folhas'}</a>` : ''}<a class="toolbar-pdf" href="${caminho}/pdf${completa ? '' : '?formato=resumo'}" target="_blank" rel="noopener">Imprimir / Baixar PDF</a></nav>
 <main><article class="sheet" aria-label="Ficha comercial">${timbre}${headerFirst}
-<section class="intro"><div class="eyebrow">${esc(categories[i.categoria] || 'Imóvel comercial')} <span>/</span> ${deal} <span class="status">${esc(statuses[i.status] || 'Status sob consulta')}</span></div><h1 class="digital-only">${esc(title)}</h1><h1 class="print-only">${esc(title.slice(0,160))}${title.length > 160 ? '…' : ''}</h1>${i.titulo ? `<p class="street">${esc(address(i))}</p>` : ''}<p class="location">${esc(subtitle)}</p></section>
+<section class="intro"><div class="eyebrow">${esc(categories[i.categoria] || 'Imóvel comercial')} <span>/</span> ${deal} <span class="status">${esc(statuses[i.status] || 'Status sob consulta')}</span></div><h1 class="digital-only">${esc(title)}</h1><h1 class="print-only">${esc(title.slice(0,160))}${title.length > 160 ? '…' : ''}</h1>${descricao ? `<p class="lead digital-only">${esc(descricao)}</p><p class="lead print-only">${esc(descricao.slice(0, 320))}${descricao.length > 320 ? '… Descrição completa na versão digital.' : ''}</p>` : ''}${i.titulo ? `<p class="street">${esc(address(i))}</p>` : ''}<p class="location">${esc(subtitle)}</p></section>
 <div class="hero-row${mapa ? ' has-map' : ''}"><figure class="hero">${photos[0] ? `${photos.length > 1 ? `<button type="button" class="hero-open" data-foto="0" aria-label="Ver as ${photos.length} fotos do imóvel">` : ''}<img src="${esc(uploadUrl(photos[0].arquivo))}" alt="${esc(photos[0].legenda || `Foto do imóvel ${i.codigo}`)}" loading="eager">${photos.length > 1 ? `<span class="hero-count digital-only">1 / ${photos.length} · ver fotos</span></button>` : ''}` : '<div class="no-photo"><span>PROSPECÇÃO BRASIL</span><strong>Fotografia não cadastrada</strong><p>Solicite imagens à nossa equipe comercial.</p></div>'}<figcaption>${photos[0] ? '01 / Imagem cadastrada do imóvel' : 'Imagens sob consulta'}<span>${esc(i.codigo)}</span></figcaption></figure>${mapa ? mapFigure(i, mapa) : ''}</div>
-<div class="painel"><section class="highlights${porM2 ? ' three' : ''}" aria-label="Informações principais"><div>${sale ? '<span class="small-label">Valor de venda</span>' : '<span class="small-label">OPEX</span><span class="card-name">Custo total de ocupação</span>'}<strong>${money(sale ? i.precoVenda : cost)}</strong><small>${sale ? 'Condições de negociação sob consulta' : completeCost ? 'Aluguel + condomínio + IPTU/cota*' : 'Há valores pendentes de confirmação'}</small></div>${porM2 ? `<div class="por-m2"><span class="small-label">${sale ? 'Valor por m²' : 'Aluguel por m²'}</span><span class="card-name">${sale ? 'Venda por metro quadrado' : 'Locação por metro quadrado'}</span><strong>${porM2}</strong><small>${terreno ? 'Valor ÷ área do terreno' : sale ? 'Valor de venda ÷ ABL' : 'Aluguel ÷ ABL, sem encargos'}</small></div>` : ''}<div><span class="small-label">${terreno ? 'Terreno' : 'ABL'}</span><span class="card-name">${terreno ? 'Área total' : 'Área bruta locável'}</span>${terreno ? '' : '<span class="card-name">Área privativa</span>'}<strong>${measure(i.areaTotal)}</strong><small${!terreno && present(i.areaUtil) ? ' class="area-util"' : ''}>${!terreno && present(i.areaUtil) ? `Área útil: ${measure(i.areaUtil)}` : 'Conforme cadastro do imóvel'}</small></div></section>
+<div class="painel"><section class="highlights${porM2 ? ' three' : ''}" aria-label="Informações principais"><div>${sale ? '<span class="small-label">Valor de venda</span>' : '<span class="small-label">OPEX</span><span class="card-name">Custo total de ocupação</span>'}<strong>${money(sale ? i.precoVenda : cost)}</strong><small>${sale ? 'Condições de negociação sob consulta' : completeCost ? 'Aluguel + condomínio + IPTU/cota*' : 'Há valores pendentes de confirmação'}</small></div>${porM2 ? `<div class="por-m2"><span class="small-label">${sale ? 'Valor por m²' : 'Aluguel por m²'}</span><span class="card-name">${sale ? 'Venda por metro quadrado' : 'Locação por metro quadrado'}</span><strong>${porM2}</strong><small>${terreno ? 'Valor ÷ área do terreno' : sale ? 'Valor de venda ÷ ABL' : 'Aluguel ÷ ABL, sem encargos'}</small></div>` : ''}<div><span class="small-label">${terreno ? 'Terreno' : 'ABL'}</span><span class="card-name">${terreno ? 'Área total' : 'Área bruta locável'}</span>${terreno ? '' : '<span class="card-name">Área privativa</span>'}<strong>${measure(i.areaTotal)}</strong><small${!terreno && present(i.areaUtil) ? ' class="area-util"' : ''}>${!terreno && present(i.areaUtil) ? `Área Útil: ${measure(i.areaUtil)}` : 'Conforme cadastro do imóvel'}</small></div></section>
 <div class="ficha"><section class="bloco"><h2 class="caixa">Termos comerciais</h2><ul class="linhas">${termos.map(linhaFicha).join('')}</ul>${i.periodoContrato ? `<p class="contract">Prazo de contrato: ${esc(i.periodoContrato)}</p>` : ''}</section><section class="bloco"><h2 class="caixa">Dimensões</h2><ul class="linhas">${dimensions.map(linhaFicha).join('')}</ul></section></div></div>
 ${visita(hasDetails ? 'visit-resumo' : '')}
 <p class="disclaimer">${sale ? 'Encargos apresentados conforme cadastro.' : '* Composição conforme valores cadastrados. Confirmar a periodicidade da cota de IPTU.'} CDU não integra o total mensal. Valores ausentes permanecem sob consulta.<br>Disponibilidade e condições sujeitas a confirmação. Esta apresentação não substitui a documentação técnica do imóvel.</p>
-${context ? `<div class="first-foot">${context}${footer}</div>` : footer}</article>
-${hasDetails ? `<article class="sheet details" aria-label="Informações complementares">${timbre}${header}<div class="section-intro"><span class="eyebrow">Informações complementares</span><h2 class="digital-only">${esc(title)}</h2><h2 class="print-only">${esc(title.slice(0,160))}${title.length > 160 ? '…' : ''}</h2><p>${esc(subtitle)}</p></div>
-${i.descricao?.trim() ? `<section class="description"><h3>Sobre o imóvel</h3><p class="digital-only">${esc(i.descricao)}</p><p class="print-only">${esc(i.descricao.slice(0, 600))}${i.descricao.length > 600 ? '… Descrição completa na versão digital.' : ''}</p></section>` : ''}
+${documentos ? `<div class="first-foot">${documentos}${footer}</div>` : footer}</article>
+${hasDetails ? `<article class="sheet details" aria-label="Informações complementares">${timbre}${header}<div class="section-intro"><span class="eyebrow">Informações complementares</span><p>${esc(subtitle)}</p></div>
 ${infra}
 ${entorno1km}
-${docs.length ? `<section class="documents"><h3>Documentos técnicos para consulta</h3><p class="fine-print digital-only">Toque ou clique em um documento para abri-lo em uma nova aba. Reunimos aqui os arquivos liberados para a sua análise.</p><p class="fine-print print-only">No PDF, clique no documento para abri-lo. Na versão impressa, solicite os arquivos à nossa equipe comercial.</p><ul class="doc-grid" style="--docs:${Math.min(docs.length, 7)}">${docs.map((d, n) => `<li class="${n > 6 ? 'digital-only' : ''}"><a href="${esc(d.href)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${esc(d.titulo)} em uma nova aba">${docIcone(d.tipo)}<strong>${esc(d.titulo)}</strong>${d.generico ? '' : `<small>${esc(labels[d.tipo])}</small>`}<span class="doc-abrir digital-only" aria-hidden="true">Abrir ↗</span></a></li>`).join('')}</ul>${docs.length > 7 ? '<p class="print-only fine-print">Seleção de documentos. Consulte a versão digital para ver todos.</p>' : ''}</section>` : ''}
+${context}
+${concorrentes}
 ${i.observacoes?.trim() ? `<section class="observacoes"><h3>Observações</h3><p class="digital-only">${esc(i.observacoes.trim())}</p><p class="print-only">${esc(i.observacoes.trim().slice(0, 250))}${i.observacoes.trim().length > 250 ? '… Consulte a versão digital para o texto completo.' : ''}</p></section>` : ''}
 ${visita()}
 ${footerBand}</article>` : ''}

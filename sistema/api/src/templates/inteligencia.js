@@ -115,7 +115,7 @@ function renderInteligencia(imovel, analise, demo, token) {
   const folhas = [];
   const sumario = []; // { n, titulo } de cada folha, para o sumário da metodologia
   const folha = (secao, titulo, corpo, nota = '') => { sumario.push({ n: folhas.length + 2, titulo: titulo.replace(/<[^>]+>/g, '') }); folhas.push((n, total) => `<article class="sheet"><div class="geo-brand">G E O M A R K E T I N G</div><div class="sheet-inner">
-  <div class="page-top"><span>INTELIGÊNCIA DE MERCADO&nbsp;&nbsp;|&nbsp;&nbsp;Brasil, ${esc(imovel.codigo)}&nbsp;|&nbsp;${esc(local || 'Local a confirmar')}</span><span>${esc(dataDoc)}</span></div>
+  <div class="page-top"><span>FLASH DE MERCADO&nbsp;&nbsp;|&nbsp;&nbsp;Brasil, ${esc(imovel.codigo)}&nbsp;|&nbsp;${esc(local || 'Local a confirmar')}</span><span>${esc(dataDoc)}</span></div>
   <h2 class="sec"><span>${secao}</span>${titulo}</h2>
   <div class="page-body">${typeof corpo === 'function' ? corpo(n, total) : corpo}</div>
   <div class="page-foot"><span>${esc(nota || 'Prospecção Brasil · Retail & Real Estate')}</span><span>${esc(imovel.codigo)} · ${n} / ${total}</span></div>
@@ -373,8 +373,8 @@ function renderInteligencia(imovel, analise, demo, token) {
 </article>`;
 
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title>${esc(imovel.codigo)} - Inteligência de mercado</title><style>${styles}</style></head><body>
-<nav class="toolbar"><div><strong>Inteligência de mercado</strong><span>Documento geomarketing · A4 paisagem · ${total} folhas · ${esc(imovel.codigo)}</span></div>${analise.id ? `<a class="toolbar-pdf" href="/inteligencia/${Number(analise.id)}/pdf${token ? '?token=' + encodeURIComponent(token) : ''}" target="_blank" rel="noopener">Imprimir / Baixar PDF</a>` : ''}</nav>
+<title>${esc(imovel.codigo)} - Flash de Mercado</title><style>${styles}</style></head><body>
+<nav class="toolbar"><div><strong>Flash de Mercado</strong><span>Documento geomarketing · A4 paisagem · ${total} folhas · ${esc(imovel.codigo)}</span></div>${analise.id ? `<a class="toolbar-pdf" href="/inteligencia/${Number(analise.id)}/pdf${token ? '?token=' + encodeURIComponent(token) : ''}" target="_blank" rel="noopener">Imprimir / Baixar PDF</a>` : ''}</nav>
 <main>${capa}${folhas.map((f, n) => f(n + 2, total)).join('\n')}</main>
 <p class="print-help">Documento em A4 paisagem — ao salvar em PDF, escolha papel A4, orientação "Paisagem", margens "Nenhuma" e ative "Gráficos de plano de fundo".</p>
 </body></html>`;

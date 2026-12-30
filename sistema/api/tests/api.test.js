@@ -629,7 +629,7 @@ test('documento de inteligência: A4 paisagem, auth e seções', async () => {
   const doc = await req('GET', `/inteligencia/${analise.body.id}?token=${arquivoToken}`);
   assert.equal(doc.status, 200);
   assert.match(doc.body, /size:297mm 210mm/);
-  assert.match(doc.body, /INTELIGÊNCIA DE MERCADO/);
+  assert.match(doc.body, /FLASH DE MERCADO/);
   assert.match(doc.body, /Critério de classificação social/);
   assert.match(doc.body, /Domicílios por classe social/);
   assert.match(doc.body, /Evolução populacional e faixa etária|Pirâmide etária/);
@@ -954,7 +954,7 @@ test('documentos do imóvel: RGI, regimento e DWG; só os tipos públicos vão �
   const link = (tipo) => req('POST', `/api/imoveis/${im.codigo}/documentos`, { token, body: { tipo, nome: `Link ${tipo}`, url: `https://exemplo.com/${tipo}` } });
 
   // tipos novos aceitos; o antigo "rig" (erro de digitação) não existe mais
-  for (const tipo of ['rgi', 'regimento', 'dwg', 'convencao', 'doc_locatario', 'outro']) assert.equal((await link(tipo)).status, 200, tipo);
+  for (const tipo of ['rgi', 'habite_se', 'regimento', 'dwg', 'convencao', 'doc_locatario', 'outro']) assert.equal((await link(tipo)).status, 200, tipo);
   assert.equal((await link('rig')).status, 400);
   const doc = (await link('outro')).body;
   const renomeado = await req('PATCH', `/api/imoveis/${im.codigo}/documentos/${doc.id}`, { token, body: { nome: 'Documento renomeado' } });
@@ -969,15 +969,22 @@ test('documentos do imóvel: RGI, regimento e DWG; só os tipos públicos vão �
 
   // RGI, regimento e DWG são públicos; documentação do locatário permanece interna
   const publicos = (await req('GET', `/api/public/imoveis/${im.codigo}`)).body.documentos.map((d) => d.tipo).sort();
-  assert.deepEqual(publicos, ['convencao', 'dwg', 'dwg', 'dwg', 'outro', 'outro', 'regimento', 'rgi']);
+  assert.deepEqual(publicos, ['convencao', 'dwg', 'dwg', 'dwg', 'habite_se', 'outro', 'outro', 'regimento', 'rgi']);
+  // RGI e Habite-se são documentos independentes: cada um com o seu cartão e o seu rótulo na apresentação
+  const pagina = await (await fetch(`${getBase()}/apresentacao/imoveis/${im.codigo}`)).text();
+  assert.match(pagina, /<small>RGI<\/small>/);
+  assert.match(pagina, /<small>Habite-se<\/small>/);
+  assert.doesNotMatch(pagina, /RGI \/ Habite-se/);
 });
 
-test('apresentação: observações públicas seguem os documentos e são escapadas', () => {
+test('apresentação: observações públicas ficam na 2ª folha e são escapadas', () => {
   const { renderApresentacao } = require('../src/templates/apresentacao');
   const base = { id: 8, codigo: 'PB-OBS', endereco: 'Rua das Flores', cidade: 'Rio de Janeiro', tipo: 'locacao', status: 'disponivel', criadoEm: '2026-10-01', fotos: [], documentos: [{ tipo: 'planta', nome: 'Planta', url: 'https://example.com/planta' }] };
   const html = renderApresentacao({ ...base, observacoes: 'Primeira linha\n<script>teste</script>' }, 'data:image/png;base64,AAAA', { completa: true });
-  const detalhes = html.split('<article class="sheet details"')[1];
-  assert.ok(detalhes.indexOf('<section class="documents"') < detalhes.indexOf('<section class="observacoes"'));
+  const [primeira, detalhes] = html.split('<article class="sheet details"');
+  // os documentos técnicos ficam na 1ª folha; as observações, na 2ª
+  assert.match(primeira, /<section class="documents"/);
+  assert.doesNotMatch(detalhes, /<section class="documents"/);
   assert.ok(detalhes.indexOf('<section class="observacoes"') < detalhes.indexOf('<section class="contact'));
   assert.match(detalhes, /Primeira linha\n&lt;script&gt;teste&lt;\/script&gt;/);
   assert.doesNotMatch(detalhes, /<script>teste<\/script>/);
@@ -987,40 +994,57 @@ test('apresentação: observações públicas seguem os documentos e são escapa
   assert.doesNotMatch(semObservacoes, /<section class="observacoes"/);
 });
 
-test('apresentação: indicadores no rodapé da 1ª folha e QR code no cabeçalho', () => {
+test('apresentação: documentos no rodapé da 1ª folha, indicadores na 2ª e QR code no cabeçalho', () => {
   const { renderApresentacao } = require('../src/templates/apresentacao');
-  const imovel = { codigo: 'PB-IND', titulo: 'Loja teste', endereco: 'Rua A', numero: '1', bairro: 'Centro', cidade: 'Rio de Janeiro', uf: 'RJ', tipo: 'locacao', status: 'disponivel', aluguel: 10000, areaTotal: 100, criadoEm: '2026-10-01', fotos: [], documentos: [] };
+  const imovel = { codigo: 'PB-IND', titulo: 'Loja teste', endereco: 'Rua A', numero: '1', bairro: 'Centro', cidade: 'Rio de Janeiro', uf: 'RJ', tipo: 'locacao', status: 'disponivel', aluguel: 10000, areaTotal: 100, criadoEm: '2026-10-01', fotos: [], documentos: [{ tipo: 'inteligencia', nome: 'IMG_1.pdf', url: 'https://example.com/flash' }] };
   const contexto = {
     bairro: { nome: 'Centro', populacao: 23774, rendaMedia: 4195.82, domiciliosOcupados: 12996 },
     entorno: { total500: 393, total1000: 393, destaques: [{ rotulo: 'Banco', nome: 'Itaú', dist: 180 }] },
   };
   const html = renderApresentacao(imovel, 'data:image/png;base64,AAAA', { contexto });
-  const primeira = html.split('<article class="sheet details"')[0];
+  const [primeira, segunda] = html.split('<article class="sheet details"');
   const cabecalho = primeira.match(/<header class="document-header banner">[\s\S]*?<\/header>/)[0];
 
   assert.match(cabecalho, /class="qr"/);
   assert.match(cabecalho, /QR code para abrir a localização/);
   assert.doesNotMatch(primeira.replace(cabecalho, ''), /class="qr"/);
   const rodape = primeira.match(/<div class="first-foot">([\s\S]*)<\/div>\s*<\/article>/)[1];
-  assert.match(rodape, /Indicadores de Inteligência Territorial e Comercial/);
-  assert.equal((rodape.match(/<div><span class="small-label">/g) || []).length, 4);
+  // troca de posições: documentos técnicos no rodapé da 1ª folha; indicadores na 2ª, depois do entorno
+  assert.match(rodape, /Documentos técnicos para consulta/);
+  assert.match(rodape, /<strong>Flash de Mercado<\/strong>/);
+  assert.doesNotMatch(html.replace(/<style>[\s\S]*?<\/style>/, ''), /Inteligência de mercado/i);
+  assert.doesNotMatch(primeira, /Indicadores de Inteligência/);
   assert.match(rodape, /class="document-footer band"/);
+  assert.match(segunda, /Indicadores de Inteligência Territorial e Comercial/);
+  assert.equal((segunda.match(/<section class="context">[\s\S]*?<\/section>/)[0].match(/<div><span class="small-label">/g) || []).length, 4);
+  assert.ok(segunda.indexOf('Infraestrutura Urbana') < segunda.indexOf('Indicadores de Inteligência'));
+  // o título principal não se repete na 2ª folha
+  assert.equal((html.match(/Loja teste<\/h1>/g) || []).length, 2);
+  assert.doesNotMatch(segunda, /Loja teste/);
+  assert.match(segunda, /Informações complementares/);
   assert.doesNotMatch(html, /Contexto do ponto|Fontes: IBGE/);
   // a lista de equipamentos não fica sob os cartões: vai para a seção de infraestrutura da 2ª folha
   assert.doesNotMatch(rodape, /Itaú|class="nearby"/);
-  assert.match(html.split('<article class="sheet details"')[1], /Infraestrutura Urbana e Equipamentos de Apoio no Entorno[\s\S]*Itaú/);
+  assert.match(segunda, /Infraestrutura Urbana e Equipamentos de Apoio no Entorno[\s\S]*Itaú/);
   // sem dados, não sobra bloco vazio
-  const semDados = renderApresentacao(imovel, 'data:image/png;base64,AAAA', {}).replace(/<style>[\s\S]*?<\/style>/, '');
-  assert.doesNotMatch(semDados, /first-foot|Indicadores de Inteligência/);
+  const semDados = renderApresentacao({ ...imovel, documentos: [] }, 'data:image/png;base64,AAAA', {}).replace(/<style>[\s\S]*?<\/style>/, '');
+  assert.doesNotMatch(semDados, /first-foot|Indicadores de Inteligência|Documentos técnicos/);
 });
 
-test('apresentação: ABL só no destaque, entorno em 1 km no lugar das fotos, documentos em grade e visita no fim da 2ª folha', () => {
+test('apresentação: ABL só no destaque, descrição sob o título, entorno em 1 km, documentos em grade na 1ª folha e visita no fim da 2ª', () => {
   const { renderApresentacao } = require('../src/templates/apresentacao');
   const base = { id: 9, codigo: 'PB-LAY', titulo: 'Loja layout', endereco: 'Rua B', bairro: 'Centro', cidade: 'Rio de Janeiro', uf: 'RJ', tipo: 'locacao', status: 'disponivel', aluguel: 10000, areaTotal: 100, areaUtil: 90, peDireito: 4, criadoEm: '2026-10-01' };
   const fotos = Array.from({ length: 8 }, (_, n) => ({ arquivo: `f${n}.jpg`, legenda: `Foto ${n}` }));
   const docs = Array.from({ length: 5 }, (_, n) => ({ tipo: 'planta', nome: `Planta ${n}`, url: `https://x.com/p${n}` }));
-  const html = renderApresentacao({ ...base, fotos, documentos: docs, descricao: 'Texto' }, 'data:image/png;base64,AAAA', { completa: true });
+  const ctx = { bairro: { nome: 'Centro', populacao: 23774, rendaMedia: 4195.82, domiciliosOcupados: 12996 } };
+  const html = renderApresentacao({ ...base, fotos, documentos: docs, descricao: 'Texto <b>do imóvel</b>' }, 'data:image/png;base64,AAAA', { completa: true, contexto: ctx });
   const [primeira, segunda] = html.split('<article class="sheet details"');
+  // descrição: logo abaixo do título principal da 1ª folha, sem o subtítulo "Sobre o imóvel" e sem repetir na 2ª
+  assert.match(primeira, /<\/h1><p class="lead digital-only">Texto &lt;b&gt;do imóvel&lt;\/b&gt;<\/p>/);
+  assert.doesNotMatch(html.replace(/<style>[\s\S]*?<\/style>/, ''), /Sobre o imóvel|class="description"/);
+  assert.doesNotMatch(segunda, /Texto &lt;b&gt;/);
+  assert.match(primeira, /Área Útil: 90,00 m²/);
+  assert.doesNotMatch(html, /Área útil/);
   const corpo = (t) => t.replace(/<style>[\s\S]*?<\/style>/, '');
 
   // ABL: nome curto, só no destaque; fora de "Características do imóvel"
@@ -1043,13 +1067,17 @@ test('apresentação: ABL só no destaque, entorno em 1 km no lugar das fotos, d
   assert.match(rosca, /estabelecimentos/);
 
   // documentos em grade; 6 no papel (resto só na versão digital)
-  assert.match(segunda, /class="doc-grid"/);
-  assert.equal((segunda.match(/<li class="">/g) || []).length, 5);
+  assert.match(primeira, /class="doc-grid"/);
+  assert.equal((primeira.match(/<li class="">/g) || []).length, 5);
+  assert.doesNotMatch(segunda, /doc-grid/);
+  // blocos dos documentos com o mesmo fundo dos indicadores
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  assert.equal(css.match(/\.doc-grid li \{[^}]*background:(#\w+)/)[1], css.match(/\.context-grid>div \{[^}]*background:(#\w+)/)[1]);
 
   // visita: no fim da 2ª folha; na 1ª só como faixa do resumo impresso; papel timbrado (faixa verde no cabeçalho e no rodapé) nas duas folhas
   assert.match(primeira, /class="contact visit-resumo"/);
   assert.match(segunda, /<section class="contact ">/);
-  assert.ok(segunda.indexOf('class="contact ') > segunda.indexOf('Documentos técnicos para consulta'));
+  assert.ok(segunda.indexOf('class="contact ') > segunda.indexOf('Indicadores de Inteligência Territorial e Comercial'));
   assert.ok(segunda.indexOf('class="contact ') < segunda.indexOf('document-footer band'));
   assert.match(primeira, /document-footer band/);
   assert.match(primeira, /class="document-header banner"/);
@@ -1057,11 +1085,11 @@ test('apresentação: ABL só no destaque, entorno em 1 km no lugar das fotos, d
   assert.equal((html.match(/class="spine"/g) || []).length, 2);
   assert.equal((html.match(/class="sheet-mark"/g) || []).length, 2);
   // documentos: ícone por tipo e título limpo (nome de câmera vira o tipo numerado)
-  assert.equal((segunda.match(/class="doc-ico"/g) || []).length, 5);
+  assert.equal((primeira.match(/class="doc-ico"/g) || []).length, 5);
   // na versão digital fica claro que abre: botão visível, nome acessível e instrução da seção
-  assert.equal((segunda.match(/class="doc-abrir digital-only"/g) || []).length, 5);
-  assert.match(segunda, /aria-label="Abrir Planta 0 em uma nova aba"/);
-  assert.match(segunda, /Toque ou clique em um documento/);
+  assert.equal((primeira.match(/class="doc-abrir digital-only"/g) || []).length, 5);
+  assert.match(primeira, /aria-label="Abrir Planta 0 em uma nova aba"/);
+  assert.match(primeira, /Toque ou clique em um documento/);
   const camera = renderApresentacao({ ...base, documentos: [{ tipo: 'planta', nome: 'IMG_0371.webp', url: 'https://x.com/a' }, { tipo: 'planta', nome: 'IMG_0372.webp', url: 'https://x.com/b' }, { tipo: 'avcb', nome: 'AVCB 2026', url: 'https://x.com/c' }] }, 'data:image/png;base64,AAAA', { completa: true });
   assert.match(camera, /<strong>Planta do imóvel 1<\/strong><span class="doc-abrir/);
   assert.match(camera, /<strong>Planta do imóvel 2<\/strong><span class="doc-abrir/);
@@ -1221,8 +1249,11 @@ test('parceiros: consultor (CPF), advogado (OAB), corretor (CRECI-PF), imobiliá
   assert.match(await msg({ nome: 'X' }), /Tipo de executivo comercial inválido/);
   assert.match(await msg({ nome: 'X', tipo: 'outro' }), /Tipo de executivo comercial inválido/);
 
-  // consultor: CPF obrigatório e válido; sempre pessoa física
-  assert.equal(await msg({ nome: 'Ana Consultora', tipo: 'consultor' }), 'Informe o CPF do executivo comercial');
+  // executivo comercial: CPF opcional (validado quando informado); sempre pessoa física
+  const semCpf = await criar({ nome: 'Ana Sem CPF', tipo: 'consultor' });
+  assert.equal(semCpf.status, 200);
+  assert.equal(semCpf.body.documento, null);
+  assert.equal((await req('PUT', `/api/parceiros/${semCpf.body.id}`, { token, body: { tipo: 'consultor', documento: '' } })).status, 200);
   assert.equal(await msg({ nome: 'Ana Consultora', tipo: 'consultor', documento: '111.444.777-36' }), 'CPF inválido');
   const cons = await criar({ nome: 'Ana Consultora', tipo: 'consultor', tipoPessoa: 'pj', documento: '111.444.777-35', creci: '123', oab: '9' });
   assert.equal(cons.status, 200);
@@ -1439,7 +1470,7 @@ test('inteligência em PDF gerado no servidor: exige sessão e sai em A4 paisage
   const r = await fetch(getBase() + href);
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('content-type'), 'application/pdf');
-  assert.match(r.headers.get('content-disposition'), /Inteligencia-PB-IPDF\.pdf/);
+  assert.match(r.headers.get('content-disposition'), /Flash-de-Mercado-PB-IPDF\.pdf/);
   const pdf = Buffer.from(await r.arrayBuffer()).toString('latin1');
   const paginas = (pdf.match(/\/Type\s*\/Page[^s]/g) || []).length;
   assert.ok(paginas >= 4, `páginas: ${paginas}`);
@@ -1557,4 +1588,131 @@ test('Luiz: divisão do bruto, imposto sobre a empresa e custos por pagador', as
   n.despesas[1].pagador='executivo';
   assert.equal(demonstrativo(n).executivo.lucro,1120000);
   assert.equal(demonstrativo({...n,percentual:0,despesas:[]}).empresa.lucro,2500000);
+});
+
+test('imóvel excluído libera o código: reutilização manual e pela numeração automática', async () => {
+  const { prisma } = require('./helpers');
+  // código digitado: depois de excluir, o mesmo código serve a um novo cadastro
+  const a = await req('POST', '/api/imoveis', { token, body: { codigo: 'PB-REUSO', endereco: 'Rua Antiga', cidade: 'RJ' } });
+  assert.equal(a.status, 200);
+  await req('POST', `/api/imoveis/PB-REUSO/documentos`, { token, body: { tipo: 'planta', nome: 'Planta', url: 'https://example.com/p' } });
+  await req('POST', `/api/imoveis/PB-REUSO/apresentacoes-segmento`, { token, body: { segmento: 'farmacias' } });
+  assert.equal((await req('DELETE', '/api/imoveis/PB-REUSO', { token })).status, 200);
+  assert.equal(await prisma.imovel.count({ where: { codigo: 'PB-REUSO' } }), 0);
+  const b = await req('POST', '/api/imoveis', { token, body: { codigo: 'PB-REUSO', endereco: 'Rua Nova', cidade: 'RJ' } });
+  assert.equal(b.status, 200, JSON.stringify(b.body));
+  const novo = (await req('GET', '/api/imoveis/PB-REUSO', { token })).body;
+  // nada do imóvel excluído volta junto com o código
+  assert.deepEqual([novo.endereco, novo.documentos.length, novo.apresentacoesSegmento.length], ['Rua Nova', 0, 0]);
+  await req('DELETE', '/api/imoveis/PB-REUSO', { token });
+
+  // numeração automática: excluído o último código, o próximo cadastro o recebe de novo
+  const x = (await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua X', cidade: 'RJ' } })).body;
+  const y = (await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua Y', cidade: 'RJ' } })).body;
+  assert.equal((await req('DELETE', `/api/imoveis/${y.codigo}`, { token })).status, 200);
+  const z = (await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua Z', cidade: 'RJ' } })).body;
+  assert.equal(z.codigo, y.codigo);
+  // código do meio continua de outro imóvel: a sequência não o entrega de novo
+  assert.equal((await req('DELETE', `/api/imoveis/${x.codigo}`, { token })).status, 200);
+  const w = (await req('POST', '/api/imoveis', { token, body: { endereco: 'Rua W', cidade: 'RJ' } })).body;
+  assert.notEqual(w.codigo, z.codigo);
+  // ...mas pode ser digitado
+  assert.equal((await req('POST', '/api/imoveis', { token, body: { codigo: x.codigo, endereco: 'Rua X2', cidade: 'RJ' } })).status, 200);
+});
+
+test('apresentações por segmento: uma por segmento, código com sufixo, regenerar e excluir sem tocar no imóvel', async () => {
+  const { SEGMENTOS } = require('../src/lib/segmentos');
+  assert.deepEqual(SEGMENTOS.map((s) => `${s.nome} - ${s.sufixo}`), ['Farmácias - F', 'Pet Shops - PS', 'Cosméticos - C', 'Eventos - E', 'Móveis - M', 'Moda - MO', 'Padarias - PA',
+    'Bicicletas Elétricas - BE', 'Produtos Naturais - PN', 'Utilidades Domésticas - UD', 'Semijoias/Relógios - SR', 'Óticas - O']);
+  assert.equal(new Set(SEGMENTOS.map((s) => s.sufixo)).size, 12);
+
+  const im = (await req('POST', '/api/imoveis', { token, body: { codigo: 'PB-060', titulo: 'Loja do segmento', endereco: 'Rua Seg', cidade: 'Rio de Janeiro', observacoes: 'Obs' } })).body;
+  const rota = '/api/imoveis/PB-060/apresentacoes-segmento';
+  const antes = (await req('GET', '/api/imoveis/PB-060', { token })).body;
+  const principalAntes = await (await fetch(`${getBase()}/apresentacao/imoveis/PB-060`)).text();
+
+  assert.equal((await req('POST', rota, { body: { segmento: 'farmacias' } })).status, 401);
+  assert.equal((await req('POST', rota, { token, body: { segmento: 'inexistente' } })).status, 400);
+  const f = await req('POST', rota, { token, body: { segmento: 'farmacias' } });
+  assert.equal(f.status, 200, JSON.stringify(f.body));
+  assert.deepEqual([f.body.codigo, f.body.nome, f.body.sufixo, f.body.url], ['PB-060-F', 'Farmácias', 'F', '/apresentacao/imoveis/PB-060/segmento/F']);
+  // um por segmento: duplicidade é conflito
+  const dup = await req('POST', rota, { token, body: { segmento: 'farmacias' } });
+  assert.equal(dup.status, 409);
+  assert.match(dup.body.error, /já tem a apresentação de Farmácias \(PB-060-F\)/);
+  assert.equal((await req('POST', rota, { token, body: { segmento: 'pet_shops' } })).body.codigo, 'PB-060-PS');
+  assert.equal((await req('POST', rota, { token, body: { segmento: 'cosmeticos' } })).body.codigo, 'PB-060-C');
+  let detalhe = (await req('GET', '/api/imoveis/PB-060', { token })).body;
+  assert.deepEqual(detalhe.apresentacoesSegmento.map((a) => a.codigo), ['PB-060-F', 'PB-060-PS', 'PB-060-C']);
+
+  // documento público com o código do segmento; a apresentação principal segue com o código do imóvel
+  const pagina = await fetch(`${getBase()}/apresentacao/imoveis/PB-060/segmento/F`);
+  assert.equal(pagina.status, 200);
+  const html = await pagina.text();
+  assert.match(html, /<title>PB-060-F - Apresentação comercial<\/title>/);
+  assert.match(html, /<strong>PB-060-F<\/strong>/);
+  assert.match(html, /href="\/apresentacao\/imoveis\/PB-060\/segmento\/F\/pdf"/);
+  assert.match(html, /Loja do segmento/);
+  assert.equal((await fetch(`${getBase()}/apresentacao/imoveis/PB-060/segmento/f`)).status, 200);
+  assert.equal((await fetch(`${getBase()}/apresentacao/imoveis/PB-060/segmento/O`)).status, 404); // segmento não gerado
+  assert.equal((await fetch(`${getBase()}/apresentacao/imoveis/PB-060/segmento/ZZ`)).status, 404);
+  assert.equal((await fetch(`${getBase()}/apresentacao/imoveis/PB-060/segmento/O/pdf`)).status, 404);
+
+  // regenerar mantém o código e o registro; excluir remove só aquela apresentação
+  const regen = await req('POST', `${rota}/farmacias/regenerar`, { token });
+  assert.equal(regen.status, 200);
+  assert.deepEqual([regen.body.codigo, regen.body.id], ['PB-060-F', f.body.id]);
+  assert.ok(new Date(regen.body.geradoEm) >= new Date(f.body.geradoEm));
+  assert.equal((await req('POST', `${rota}/oticas/regenerar`, { token })).status, 404);
+  assert.equal((await req('DELETE', `${rota}/pet_shops`, { token })).status, 200);
+  assert.equal((await req('DELETE', `${rota}/pet_shops`, { token })).status, 404);
+  assert.equal((await fetch(`${getBase()}/apresentacao/imoveis/PB-060/segmento/PS`)).status, 404);
+  detalhe = (await req('GET', '/api/imoveis/PB-060', { token })).body;
+  assert.deepEqual(detalhe.apresentacoesSegmento.map((a) => a.codigo), ['PB-060-F', 'PB-060-C']);
+
+  // nenhuma operação mexe no imóvel nem na apresentação principal
+  assert.equal(detalhe.atualizadoEm, antes.atualizadoEm);
+  assert.equal(detalhe.codigo, 'PB-060');
+  assert.equal(await (await fetch(`${getBase()}/apresentacao/imoveis/PB-060`)).text(), principalAntes);
+  assert.doesNotMatch(principalAntes.replace(/<style>[\s\S]*?<\/style>/, ''), /PB-060-F|Concorrentes/);
+  assert.equal(im.codigo, 'PB-060');
+});
+
+test('concorrentes do segmento: filtro por etiqueta, raio de 1 km, sem repetição e seção só na 2ª folha', () => {
+  const { listarConcorrentes } = require('../src/services/entorno');
+  const { porChave } = require('../src/lib/segmentos');
+  const { renderApresentacao } = require('../src/templates/apresentacao');
+  const geo = { lat: -22.9, lon: -43.2 };
+  const a = (dLat, tags, extra = {}) => ({ type: 'node', lat: geo.lat + dLat, lon: geo.lon, tags, ...extra });
+  const elementos = [
+    a(0.0045, { amenity: 'pharmacy', name: 'Drogaria Longe' }), // ~500 m
+    a(0.001, { amenity: 'pharmacy', name: 'Drogaria Perto' }), // ~110 m
+    a(0.00105, { amenity: 'pharmacy', name: 'drogaria perto' }), // mesmo estabelecimento mapeado duas vezes
+    { type: 'way', center: { lat: geo.lat + 0.002, lon: geo.lon }, tags: { shop: 'chemist' } }, // sem nome
+    a(0.002, { shop: 'pet', name: 'Pet Feliz' }),
+    a(0.02, { amenity: 'pharmacy', name: 'Fora do raio' }), // ~2,2 km
+    a(0.001, { amenity: 'bank', name: 'Banco' }),
+  ];
+  const farm = listarConcorrentes(elementos, geo, porChave('farmacias'));
+  assert.equal(farm.total, 3);
+  assert.deepEqual(farm.itens.map((x) => x.nome), ['Drogaria Perto', null, 'Drogaria Longe']);
+  assert.deepEqual(farm.itens.map((x) => x.dist), [110, 220, 500]);
+  assert.deepEqual(listarConcorrentes(elementos, geo, porChave('pet_shops')).itens.map((x) => x.nome), ['Pet Feliz']);
+  assert.equal(listarConcorrentes(elementos, geo, porChave('oticas')).total, 0);
+
+  const imovel = { codigo: 'PB-060', titulo: 'Loja', endereco: 'Rua A', cidade: 'Rio de Janeiro', uf: 'RJ', tipo: 'locacao', status: 'disponivel', criadoEm: '2026-10-01', fotos: [], documentos: [] };
+  const segmento = { nome: 'Farmácias', sufixo: 'F', codigo: 'PB-060-F', concorrentes: { ...farm, itens: [...farm.itens, { nome: '<b>X</b>', dist: 900 }] } };
+  const html = renderApresentacao(imovel, 'data:image/png;base64,AAAA', { completa: true, segmento });
+  const [primeira, segunda] = html.split('<article class="sheet details"');
+  assert.doesNotMatch(primeira.replace(/<style>[\s\S]*?<\/style>/, ''), /Concorrentes/);
+  assert.match(segunda, /Concorrentes em 1 km · Farmácias/);
+  assert.match(segunda, /<strong>3<\/strong> concorrentes mapeados/);
+  assert.match(segunda, /Drogaria Perto<\/strong><em>110 m<\/em>/);
+  assert.match(segunda, /Estabelecimento sem nome no mapa/);
+  assert.match(segunda, /&lt;b&gt;X&lt;\/b&gt;/);
+  // sem concorrentes mapeados, a seção informa isso; sem consulta (null), não aparece
+  assert.match(renderApresentacao(imovel, 'data:image/png;base64,AAAA', { completa: true, segmento: { ...segmento, concorrentes: { total: 0, itens: [] } } }), /<strong>0<\/strong> concorrentes mapeados no raio de 1 km do imóvel\./);
+  assert.doesNotMatch(renderApresentacao(imovel, 'data:image/png;base64,AAAA', { completa: true, segmento: { ...segmento, concorrentes: null } }).replace(/<style>[\s\S]*?<\/style>/, ''), /Concorrentes/);
+  // a apresentação principal nunca traz a seção
+  assert.doesNotMatch(renderApresentacao(imovel, 'data:image/png;base64,AAAA', { completa: true }).replace(/<style>[\s\S]*?<\/style>/, ''), /Concorrentes|PB-060-F/);
 });

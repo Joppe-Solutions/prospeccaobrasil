@@ -14,18 +14,16 @@ export function mudarTipo(form, tipo) {
 /** Mensagem de erro (ou '') para os campos que dependem do tipo, antes de enviar à API */
 export function validarParceiro(form) {
   if (!form.nome?.trim()) return 'Informe o nome.';
-  if (form.tipo === 'consultor' && !form.documento) return 'Informe o CPF do executivo comercial.';
   if (form.documento && !documentoValido(form.documento, juridica(form.tipoPessoa))) return form.tipoPessoa === 'pj' ? 'CNPJ inválido: confira os 14 dígitos.' : 'CPF inválido: confira os 11 dígitos.';
   if (form.tipo === 'advogado' && !form.oab) return 'Informe o número da OAB.';
   return '';
 }
 
-// Campos que mudam com o tipo do parceiro: consultor (CPF), advogado (OAB), corretor (CRECI-PF),
+// Campos que mudam com o tipo do parceiro (CPF/CNPJ sempre opcional): consultor, advogado (OAB), corretor (CRECI-PF),
 // imobiliária (CRECI-PJ) e indicador (sem registro profissional).
 export default function ParceiroCampos({ form, setForm, prefixo = 'parc', Campo = 'div', classe = 'field' }) {
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const pj = form.tipoPessoa === 'pj';
-  const docObrigatorio = form.tipo === 'consultor';
   return <>
     <Campo className={classe}><label htmlFor={`${prefixo}-tipo`}>Qualificação</label>
       <Selecao id={`${prefixo}-tipo`} value={form.tipo} onChange={e => setForm(f => mudarTipo(f, e.target.value))}>{Object.entries(TIPOS_PARCEIRO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Selecao></Campo>
@@ -33,7 +31,7 @@ export default function ParceiroCampos({ form, setForm, prefixo = 'parc', Campo 
       <Selecao id={`${prefixo}-pessoa`} value={form.tipoPessoa} onChange={e => setForm(f => ({ ...f, tipoPessoa: e.target.value, documento: '' }))}><option value="pf">Pessoa física</option><option value="pj">Pessoa jurídica</option></Selecao></Campo>}
     <Campo className={classe}><label htmlFor={`${prefixo}-nome`}>{pj ? 'Razão social ou nome fantasia' : 'Nome completo'}</label>
       <input id={`${prefixo}-nome`} value={form.nome} onChange={e => set('nome', e.target.value)} /></Campo>
-    <Campo className={classe}><label htmlFor={`${prefixo}-doc`}>{pj ? 'CNPJ' : 'CPF'}{!docObrigatorio && <span className="collection-optional"> Opcional</span>}</label>
+    <Campo className={classe}><label htmlFor={`${prefixo}-doc`}>{pj ? 'CNPJ' : 'CPF'}<span className="collection-optional"> Opcional</span></label>
       <input id={`${prefixo}-doc`} inputMode="numeric" autoComplete="off" value={form.documento} onChange={e => set('documento', mascararDocumento(e.target.value, juridica(form.tipoPessoa)))} /></Campo>
     {['corretor', 'imobiliaria'].includes(form.tipo) && <>
       <Campo className={classe}><label htmlFor={`${prefixo}-creci`}>{form.tipo === 'imobiliaria' ? 'CRECI-PJ' : 'CRECI-PF'} (opcional)</label>

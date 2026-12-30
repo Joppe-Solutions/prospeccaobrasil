@@ -202,3 +202,21 @@
   e ao gerar a análise; o relatório espera até 40 s pelo entorno.
 - Mapa do relatório de inteligência: com a chave do Google, imagem estática (512 px escala 2, zoom 14, sem marcador)
   embutida em base64 e o anel de 1 km desenhado por cima; sem chave ou falha, tiles do OpenStreetMap.
+- Apresentação (dez/2026): a descrição do imóvel fica logo abaixo do título da 1ª folha (sem o subtítulo "Sobre o imóvel"; 3 linhas no papel);
+  "Documentos técnicos para consulta" está no rodapé da 1ª folha e "Indicadores de Inteligência Territorial e Comercial" na 2ª (trocaram de lugar),
+  os cartões dos dois com o mesmo fundo (`#e4ede7`). A 2ª folha não repete o título do imóvel. O QR do cabeçalho tem a mesma medida, moldura e
+  legenda do QR de visita (84 px na tela, 64 px no papel; ambos gerados com `margin: 1`). No papel, Termos/Dimensões com 7+, 9+ e 12+ linhas
+  encolhem as linhas (`.ficha:has(...)`) para a 1ª folha não estourar; ao mexer no layout, renderize também um terreno e o resumo.
+- Nomenclatura: "Flash de Mercado" substitui "Inteligência de Mercado" (menu, página, relatório, tipo de documento `inteligencia`); o título
+  "Indicadores de Inteligência Territorial e Comercial" não muda. Rotas e nomes internos (`/inteligencia`, `inteligencia.js`) seguem iguais.
+- Documentos: `rgi` (RGI) e `habite_se` (Habite-se) são tipos separados e públicos.
+- Executivos comerciais: CPF/CNPJ opcional em todas as qualificações (validado quando informado); OAB do advogado segue obrigatória.
+- Apresentações por segmento (`apresentacoes_segmento`, `lib/segmentos.js` na API e no frontend): uma por segmento em cada imóvel, código =
+  código do imóvel + sufixo (`PB-060-F`), página pública em `/apresentacao/:grupo/:codigo/segmento/:sufixo[/pdf]`. É a apresentação do imóvel
+  (dados sempre atuais) com a seção "Concorrentes em 1 km" na 2ª folha, a partir de uma fotografia gravada ao gerar/regenerar
+  (`services/entorno.js` → `concorrentes`, mesmas consultas e cache do entorno; regenerar aceita cache de até 24 h). Sem resposta do
+  OpenStreetMap em 1 min, a apresentação sai sem a seção e a tela pede para regenerar. Gerar, regenerar e excluir não tocam no imóvel.
+- Código de imóvel excluído: a exclusão apaga o registro, então o código pode ser digitado em um novo cadastro; se era o último da
+  numeração automática, a sequência recua para o maior código restante. Negócios vinculados também bloqueiam a exclusão (409).
+- Exportação em PDF das listas (`components/Exportacao.jsx`): opções por coluna `exportPdf` (texto próprio do PDF), `exportPdfHide` (só planilha)
+  e `exportPdfStyle` (estilo da célula); `exportLineHeight` na tabela aumenta a entrelinha. Proprietários exporta como `proprietarios_e_operadores`.

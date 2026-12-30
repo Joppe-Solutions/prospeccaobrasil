@@ -49,7 +49,7 @@ export default function Login() {
       <div className="lg-marca__texto">
         {conta
           ? <div className="lg-conta"><span className="lg-conta__avatar">{iniciais(conta.nome)}</span><div><h1 className="lg-marca__titulo">Olá de novo, {conta.nome.split(' ')[0]}</h1><p className="lg-marca__sub">{conta.email}</p></div></div>
-          : <><h1 className="lg-marca__titulo">{saudacao()}! Bom te ver por aqui.</h1><p className="lg-marca__sub">Imóveis, clientes, operações e inteligência de mercado da Prospecção Brasil em um só lugar.</p></>}
+          : <><h1 className="lg-marca__titulo">{saudacao()}! Bom te ver por aqui.</h1><p className="lg-marca__sub">Imóveis, clientes, operações e Flash de Mercado da Prospecção Brasil em um só lugar.</p></>}
       </div>
       <p className="lg-marca__rodape">© {new Date().getFullYear()} Prospecção Brasil</p>
     </section>

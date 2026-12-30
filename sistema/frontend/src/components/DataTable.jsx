@@ -7,7 +7,7 @@ const normalizar = valor => String(valor ?? '').normalize('NFD').replace(/[̀-ͯ
 const valorDaColuna = (coluna, item) => (coluna.accessorFn ? coluna.accessorFn(item) : coluna.accessorKey ? item[coluna.accessorKey] : '');
 
 // Tabela do TourFlow com a busca e os filtros das listagens em uma linha acima (FilterBar).
-export default function DataTable({ onRowClick, columns, data = [], loading, error, onRetry, emptyTitle = 'Nenhum resultado encontrado', emptyDescription = 'Tente ajustar a busca ou os filtros.', searchPlaceholder = 'Buscar…', searchValue, onSearchChange, toolbar, pageSize = 10, pagination = true, search = true, exportName, compact = false, emptyAction }) {
+export default function DataTable({ onRowClick, columns, data = [], loading, error, onRetry, emptyTitle = 'Nenhum resultado encontrado', emptyDescription = 'Tente ajustar a busca ou os filtros.', searchPlaceholder = 'Buscar…', searchValue, onSearchChange, toolbar, pageSize = 10, pagination = true, search = true, exportName, exportLineHeight, compact = false, emptyAction }) {
   const [busca, setBusca] = useState('');
   const termo = searchValue ?? busca;
   const trocarBusca = valor => (onSearchChange ? onSearchChange(valor) : setBusca(valor));
@@ -18,8 +18,8 @@ export default function DataTable({ onRowClick, columns, data = [], loading, err
   }, [data, columns, termo]);
 
   const nome = exportName?.replace(/\.csv$/, '');
-  const colunasExportacao = columns.filter(c => typeof c.header === 'string' && c.header.trim() && (c.exportValue || c.accessorFn || c.accessorKey)).map(c => ({ titulo: c.header, pdf: c.exportPdf, valor: item => c.exportValue ? c.exportValue(item) : valorDaColuna(c, item) }));
-  useFonteExportacao(nome, { nome, colunas: colunasExportacao, linhas, loading, error });
+  const colunasExportacao = columns.filter(c => typeof c.header === 'string' && c.header.trim() && (c.exportValue || c.accessorFn || c.accessorKey)).map(c => ({ titulo: c.header, pdf: c.exportPdf, foraDoPdf: c.exportPdfHide, destaquePdf: c.exportPdfStyle, valor: item => c.exportValue ? c.exportValue(item) : valorDaColuna(c, item) }));
+  useFonteExportacao(nome, { nome, colunas: colunasExportacao, linhas, loading, error, entrelinhaPdf: exportLineHeight });
 
   return <div className={`data-table ${compact ? 'compact' : ''}`}>
     {(search || toolbar) && <div className="wt-filterbar table-filters" role="search">

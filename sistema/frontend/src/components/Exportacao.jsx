@@ -25,8 +25,11 @@ const baixar = (blob, nome) => { const url = URL.createObjectURL(blob); const a 
 const tituloFonte = id => ({ 'lancamentos': 'Lançamentos', 'resultado-por-imovel': 'Resultado por imóvel', 'financeiro': 'Despesas por imóvel', 'benchmark-rj': 'Referências de benchmark', 'dashboard-imoveis': 'Últimos imóveis', 'modelos-contrato': 'Modelos de contratos', 'executivos-comerciais': 'Executivos comerciais' }[id] || id.replace(/-/g, ' '));
 
 async function exportar(formato, titulo, fonte) {
-  const { colunas, linhas, nome } = fonte;
+  const { linhas, nome } = fonte;
   const nomeArquivo = nome || 'exportacao';
+  // Coluna marcada como só de planilha (ex.: CPF/CNPJ, que no PDF vai sob o nome) não entra no PDF
+  const colunasPlanilha = fonte.colunas;
+  const colunas = formato === 'pdf' ? colunasPlanilha.filter(c => !c.foraDoPdf) : colunasPlanilha;
   const valores = linhas.map(item => colunas.map(c => { try { return formato === 'pdf' && c.pdf ? c.pdf(item) : c.valor(item); } catch { return ''; } }));
   if (formato === 'csv') {
     const csv = '\uFEFF' + [colunas.map(c => seguroCsv(c.titulo)).join(';'), ...valores.map(row => row.map(seguroCsv).join(';'))].join('\r\n');
@@ -50,10 +53,14 @@ async function exportar(formato, titulo, fonte) {
   const pdf = new jsPDF({ orientation: colunas.length > 5 ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
   const imagem = await fetch('/images/logo-wide.png').then(r => { if (!r.ok) throw new Error('Não foi possível carregar a marca para o PDF.'); return r.blob(); }).then(blob => new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(blob); }));
   const data = new Intl.DateTimeFormat('pt-BR').format(new Date());
+  // Células com mais de uma linha (nome + CNPJ, e-mail + telefone) ganham um pouco mais de entrelinha para leitura
+  if (fonte.entrelinhaPdf) pdf.setLineHeightFactor(fonte.entrelinhaPdf);
   autoTable(pdf, {
     head: [colunas.map(c => c.titulo)], body: valores.map(row => row.map(texto)), startY: 43,
     margin: { top: 43, bottom: 18, left: 12, right: 12 }, theme: 'striped',
     styles: { font: 'helvetica', fontSize: 8, cellPadding: 2.2, overflow: 'linebreak' },
+    // Coluna com destaque (ex.: Papel): estilo próprio por célula, conforme o valor
+    didParseCell: dados => { const destaque = dados.section === 'body' && colunas[dados.column.index]?.destaquePdf; if (destaque) Object.assign(dados.cell.styles, destaque(linhas[dados.row.index]) || {}); },
     ...(nome === 'empresas' ? { columnStyles: { 0: { cellWidth: 61 }, 2: { cellWidth: 61 } } } : {}),
     headStyles: { fillColor: [21, 60, 52], textColor: 255 }, alternateRowStyles: { fillColor: [239, 245, 241] },
     didDrawPage: () => {

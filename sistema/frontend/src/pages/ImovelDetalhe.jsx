@@ -11,10 +11,11 @@ import { ArrowSquareOut, PencilSimple, DotsSixVertical, ArrowUp, ArrowDown } fro
 import Confirmacao from '../components/Confirmacao';
 import { PageHeader } from '../components/UI';
 import { avisar } from '../lib/avisos';
+import { SEGMENTOS } from '../lib/segmentos';
 import './documentos.css';
 
-const DOC_TIPOS = [['planta', 'Planta (PDF)'], ['dwg', 'Planta (DWG)'], ['inteligencia', 'Inteligência de mercado'], ['pre_analise', 'Pré-Análise'], ['rgi', 'RGI / Habite-se'], ['avcb', 'AVCB'], ['convencao', 'Convenção Cond.'], ['regimento', 'Regimento'], ['iptu_doc', 'IPTU'], ['doc_locatario', 'Documentação do locatário'], ['outro', 'Outro']];
-const DOC_PADRAO = [['planta', 'Planta'], ['inteligencia', 'Inteligência de mercado'], ['rgi', 'RGI'], ['avcb', 'AVCB'], ['convencao', 'Condomínio'], ['iptu_doc', 'IPTU']];
+const DOC_TIPOS = [['planta', 'Planta (PDF)'], ['dwg', 'Planta (DWG)'], ['inteligencia', 'Flash de Mercado'], ['pre_analise', 'Pré-Análise'], ['rgi', 'RGI'], ['habite_se', 'Habite-se'], ['avcb', 'AVCB'], ['convencao', 'Convenção Cond.'], ['regimento', 'Regimento'], ['iptu_doc', 'IPTU'], ['doc_locatario', 'Documentação do locatário'], ['outro', 'Outro']];
+const DOC_PADRAO = [['planta', 'Planta'], ['inteligencia', 'Flash de Mercado'], ['rgi', 'RGI'], ['avcb', 'AVCB'], ['convencao', 'Condomínio'], ['iptu_doc', 'IPTU']];
 const ETAPAS = { apresentado: 'Apresentado', visita: 'Visita', proposta: 'Proposta', negociacao: 'Negociação', fechado: 'Fechado', perdido: 'Perdido' };
 
 const MODALIDADE_PADRAO = { venda: 'venda_ativo', passagem_ponto: 'passagem_ponto' };
@@ -51,6 +52,9 @@ export default function ImovelDetalhe() {
   const [estorno, setEstorno] = useState(null); // despesa a estornar
   const nav = useNavigate();
   const [excluir, setExcluir] = useState(null); // null | { erro, ocupado }
+  const [novoSegmento, setNovoSegmento] = useState(null); // null = lista fechada; '' = lista aberta sem escolha
+  const [segOcupado, setSegOcupado] = useState(''); // chave do segmento em geração/regeneração
+  const [excluirSeg, setExcluirSeg] = useState(null);
 
   if (loadError) return <div className="empty">{loadError} <Link to={base}>Voltar à lista</Link></div>;
   if (!i) return <div className="empty">Carregando…</div>;
@@ -107,6 +111,15 @@ export default function ImovelDetalhe() {
     e.preventDefault();
     try { await api(`${caminho}/documentos/${editDoc.id}`, { method: 'PATCH', body: JSON.stringify({ nome: editDoc.nome }) }); setEditDoc(null); await load(); flash('Documento renomeado'); } catch (e) { flash(e.message); }
   }
+  // Apresentações por segmento: gerar, regenerar e excluir não alteram o imóvel nem a apresentação principal
+  async function operarSegmento(chave, acao) {
+    setSegOcupado(chave);
+    try {
+      const r = await api(`${caminho}/apresentacoes-segmento${acao === 'gerar' ? '' : `/${chave}${acao === 'regenerar' ? '/regenerar' : ''}`}`, { method: acao === 'excluir' ? 'DELETE' : 'POST', ...(acao === 'gerar' ? { body: JSON.stringify({ segmento: chave }) } : {}) });
+      setNovoSegmento(null); await load();
+      flash(acao === 'excluir' ? 'Apresentação excluída' : r.concorrentes ? `Apresentação ${r.codigo} ${acao === 'gerar' ? 'gerada' : 'atualizada'}` : `Apresentação ${r.codigo} ${acao === 'gerar' ? 'gerada' : 'atualizada'} sem a lista de concorrentes: a consulta não respondeu. Regenere em alguns minutos.`);
+    } catch (e) { flash(e.message || 'Não foi possível concluir a operação'); } finally { setSegOcupado(''); }
+  }
   async function gerarIA() {
     setGerando(true);
     try {
@@ -139,7 +152,7 @@ export default function ImovelDetalhe() {
   }
   async function copiarLink(caminho = '', aviso = 'Link público copiado') {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/apresentacao${caminhoAtivo(i)}${caminho}`);
+      await navigator.clipboard.writeText(caminho.startsWith('/apresentacao/') ? `${window.location.origin}${caminho}` : `${window.location.origin}/apresentacao${caminhoAtivo(i)}${caminho}`);
       flash(aviso);
     } catch { flash('Não foi possível copiar o link'); }
   }
@@ -147,7 +160,7 @@ export default function ImovelDetalhe() {
   const padrao = ehTerreno(i.categoria) ? [...DOC_PADRAO, ['pre_analise', 'Pré-Análise']] : DOC_PADRAO;
   const m2 = v => fmtNum(v, 'm²');
   const dimensoes = [
-    ...(ehTerreno(i.categoria) ? [['Área total do lote original', m2(i.areaLoteOriginal ?? i.areaTotal)], ...(i.areaLoteOriginal != null && Number(i.areaLoteOriginal) !== Number(i.areaTotal) ? [['Área total do terreno', m2(i.areaTotal)]] : []), ['Área de recuo', m2(i.areaRecuo)], ['Área remanescente', m2(remanescente(i))], ['Área edificada', m2(i.areaConstruida)], ['Largura', fmtNum(i.medidasTerreno ? JSON.parse(i.medidasTerreno).largura ?? i.frenteImovel : i.frenteImovel, 'm')], ['Profundidade', fmtNum(i.profundidade, 'm')], ['Perímetro', fmtNum(i.perimetro, 'm')], ...(i.categoria === 'terreno_galpao' ? [['Área útil', m2(i.areaUtil)]] : [])] : [['Área Bruta Locável (ABL)', m2(i.areaTotal)], ['Área útil', m2(i.areaUtil)]]),
+    ...(ehTerreno(i.categoria) ? [['Área total do lote original', m2(i.areaLoteOriginal ?? i.areaTotal)], ...(i.areaLoteOriginal != null && Number(i.areaLoteOriginal) !== Number(i.areaTotal) ? [['Área total do terreno', m2(i.areaTotal)]] : []), ['Área de recuo', m2(i.areaRecuo)], ['Área remanescente', m2(remanescente(i))], ['Área edificada', m2(i.areaConstruida)], ['Largura', fmtNum(i.medidasTerreno ? JSON.parse(i.medidasTerreno).largura ?? i.frenteImovel : i.frenteImovel, 'm')], ['Profundidade', fmtNum(i.profundidade, 'm')], ['Perímetro', fmtNum(i.perimetro, 'm')], ...(i.categoria === 'terreno_galpao' ? [['Área Útil', m2(i.areaUtil)]] : [])] : [['Área Bruta Locável (ABL)', m2(i.areaTotal)], ['Área Útil', m2(i.areaUtil)]]),
     ...(i.areas || []).map(a => [a.nome, m2(a.area)]),
     ['Pé direito', fmtNum(i.peDireito, 'mts')], ...(ehTerreno(i.categoria) ? [] : [['Frente', fmtNum(i.frenteImovel, 'mts')]]), ['Vagas', fmtNum(i.vagas)],
     ['Acessibilidade', i.acessibilidade || '—'], ['Infraestrutura', i.infraestrutura || '—'], ['Restrições de uso', i.restricoesUso || '—'],
@@ -161,6 +174,7 @@ export default function ImovelDetalhe() {
   return (
     <>
       {editDoc && <Modal title="Renomear documento" onClose={() => setEditDoc(null)}><form onSubmit={renomearDoc} className="inline-form"><div className="field grow"><label htmlFor="novo-nome-doc">Nome</label><input id="novo-nome-doc" required maxLength={255} value={editDoc.nome} onChange={e => setEditDoc({ ...editDoc, nome: e.target.value })} /></div><button className="btn btn-primary">Salvar</button></form></Modal>}
+      <Confirmacao pedido={excluirSeg && { titulo: 'Excluir apresentação?', texto: `${excluirSeg.codigo} · ${excluirSeg.nome}. O link público desta apresentação deixa de abrir. O imóvel e a apresentação principal não mudam.`, rotulo: 'Excluir', perigo: true }} onClose={() => setExcluirSeg(null)} onConfirm={() => { const { segmento } = excluirSeg; setExcluirSeg(null); operarSegmento(segmento, 'excluir'); }} />
       <Confirmacao pedido={estorno && { titulo: 'Estornar despesa?', texto: `${estorno.descricao} · ${fmtMoney(estorno.valor)}. A despesa fica no histórico como estornada.`, rotulo: 'Estornar', perigo: true, campo: 'Motivo (opcional)' }} onClose={() => setEstorno(null)} onConfirm={motivo => estornarDespesa(estorno.id, motivo)} />
       {excluir && <Modal title="Excluir imóvel?" description={`${i.codigo} — ${i.endereco}${i.numero ? `, ${i.numero}` : ''}`} onClose={() => !excluir.ocupado && setExcluir(null)}
         footer={<><button className="btn btn-ghost" disabled={excluir.ocupado} onClick={() => setExcluir(null)}>Cancelar</button>
@@ -293,9 +307,39 @@ export default function ImovelDetalhe() {
         </tbody></table>
       </div>
 
+      <div className="panel">
+        <div className="panel-head">
+          <h2>Apresentações por segmento</h2>
+          <div className="page-actions"><button className="btn btn-gold btn-sm" disabled={Boolean(segOcupado)} aria-expanded={novoSegmento !== null} onClick={() => setNovoSegmento(novoSegmento === null ? '' : null)}>Nova apresentação</button></div>
+        </div>
+        <p className="muted">A apresentação do imóvel adaptada ao segmento do cliente: a 2ª folha ganha os concorrentes mapeados em um raio de 1 km. Uma por segmento; o código é o do imóvel com o sufixo do segmento.</p>
+        {novoSegmento !== null && <form className="inline-form" onSubmit={e => { e.preventDefault(); if (novoSegmento) operarSegmento(novoSegmento, 'gerar'); }}>
+          <div className="field grow"><label htmlFor="seg-novo">Segmento</label><Selecao id="seg-novo" required value={novoSegmento} onChange={e => setNovoSegmento(e.target.value)}>
+            <option value="">Selecionar segmento…</option>
+            {SEGMENTOS.map(s => { const feita = i.apresentacoesSegmento?.some(a => a.segmento === s.chave); return <option key={s.chave} value={s.chave} disabled={feita}>{s.nome} · {i.codigo}-{s.sufixo}{feita ? ' (já gerada)' : ''}</option>; })}
+          </Selecao></div>
+          <button className="btn btn-primary" disabled={!novoSegmento || Boolean(segOcupado)}>{segOcupado && segOcupado === novoSegmento ? 'Gerando… pode levar até 1 minuto' : 'Gerar apresentação'}</button>
+          <button type="button" className="btn btn-ghost" disabled={Boolean(segOcupado)} onClick={() => setNovoSegmento(null)}>Cancelar</button>
+        </form>}
+        {i.apresentacoesSegmento?.length ? <table className="detail-table"><thead><tr><th>Código</th><th>Segmento</th><th>Concorrentes em 1 km</th><th>Gerada em</th><th className="col-acoes" /></tr></thead>
+          <tbody>{i.apresentacoesSegmento.map(a => <tr key={a.segmento}>
+            <td><b>{a.codigo}</b></td>
+            <td>{a.nome}</td>
+            <td>{a.concorrentes ? a.concorrentes.total : <span className="muted">Consulta indisponível: regenere</span>}</td>
+            <td>{new Date(a.geradoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</td>
+            <td className="col-acoes"><div className="page-actions">
+              <a className="btn btn-ghost btn-sm" href={a.url} target="_blank" rel="noopener noreferrer">Abrir</a>
+              <a className="btn btn-ghost btn-sm" href={`${a.url}/pdf`} target="_blank" rel="noopener noreferrer">PDF</a>
+              <button className="btn btn-ghost btn-sm" onClick={() => copiarLink(a.url, `Link de ${a.codigo} copiado`)}>Copiar link</button>
+              <button className="btn btn-ghost btn-sm" disabled={Boolean(segOcupado)} onClick={() => operarSegmento(a.segmento, 'regenerar')}>{segOcupado === a.segmento ? 'Regenerando…' : 'Regenerar'}</button>
+              <button className="btn btn-ghost btn-sm collection-delete" disabled={Boolean(segOcupado)} aria-label={`Excluir apresentação ${a.codigo}`} onClick={() => setExcluirSeg(a)}>Excluir</button>
+            </div></td>
+          </tr>)}</tbody></table> : <p className="muted">Nenhuma apresentação por segmento gerada para este imóvel.</p>}
+      </div>
+
       <div className="panel ai-box">
         <div className="panel-head">
-          <h2>Inteligência de mercado</h2>
+          <h2>Flash de Mercado</h2>
           <div className="page-actions">
             {analise && <a className="btn btn-ghost btn-sm" href={`/inteligencia/${analise.id}?token=${arquivoToken}`} target="_blank" rel="noopener noreferrer">Documento completo <ArrowSquareOut size={14} /></a>}
             <button className="btn btn-gold btn-sm" onClick={gerarIA} disabled={gerando}>{gerando ? 'Gerando…' : analise ? 'Regenerar análise' : 'Gerar análise'}</button>

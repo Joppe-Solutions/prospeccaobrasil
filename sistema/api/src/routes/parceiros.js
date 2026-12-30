@@ -30,7 +30,7 @@ module.exports = (prisma) => {
     return d;
   };
 
-  // Regras por tipo: consultor exige CPF; advogado, OAB; CRECI é opcional; indicador, nenhum registro.
+  // Regras por tipo: CPF/CNPJ é opcional (validado quando informado); advogado exige OAB; CRECI é opcional; indicador, nenhum registro.
   // Campos que não pertencem ao tipo escolhido são limpos para não ficar registro de outro tipo.
   function validar(d, atual, body) {
     const p = { tipoPessoa: 'pf', ...atual, ...d };
@@ -41,8 +41,6 @@ module.exports = (prisma) => {
       d.documento = soDigitos(p.documento);
       if (!documentoValido(d.documento, p.tipoPessoa)) fail(p.tipoPessoa === 'pj' ? 'CNPJ inválido' : 'CPF inválido');
     }
-    const mexeuTipo = !atual || ['tipo', 'documento'].some((k) => k in body);
-    if (p.tipo === 'consultor' && mexeuTipo && !(d.documento ?? p.documento)) fail('Informe o CPF do executivo comercial');
     for (const k of ['uf', 'creciUf', 'oabUf']) {
       if (d[k]) { d[k] = d[k].toUpperCase(); if (!UFS.includes(d[k])) fail(`UF inválida: ${d[k]}`); }
     }

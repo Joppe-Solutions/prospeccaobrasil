@@ -15,6 +15,10 @@ const PAPEIS = { proprietario: 'Proprietário', operador: 'Operador do ponto' };
 const formatar = p => mascararDocumento(p.documento || '', p.tipoPessoa === 'pj' ? 'juridica' : 'fisica');
 const EMPTY = { papel: 'proprietario', marca: '', tipoPessoa: 'pf', nome: '', documento: '', empresaId: null, empresaNome: '', telefone: '', email: '', cidade: '', uf: '', observacoes: '', status: 'ativo' };
 const empresaDe = p => p.empresa?.nome || p.empresaNome || '';
+const papelDe = p => PAPEIS[p.papel] || PAPEIS.proprietario;
+const cidadeUf = p => [p.cidade, p.uf].filter(Boolean).join(', ');
+// PDF: cada papel com a sua cor, em negrito (verde = proprietário, dourado = operador do ponto)
+const estiloPapel = p => ({ fontStyle: 'bold', textColor: p.papel === 'operador' ? [154, 106, 20] : [21, 60, 52] });
 
 export default function Proprietarios() {
   const [list, setList] = useState([]);
@@ -71,25 +75,26 @@ export default function Proprietarios() {
   ), [list, papel, tipo, status]);
 
   const columns = [
-    { id: 'nome', header: 'Nome', accessorFn: p => [p.nome, empresaDe(p)].filter(Boolean).join(' · '), cell: ({ row }) => (
+    { id: 'nome', header: 'Nome', exportPdf: p => [[p.nome, empresaDe(p)].filter(Boolean).join(' · '), formatar(p) && `${p.tipoPessoa === 'pj' ? 'CNPJ' : 'CPF'}: ${formatar(p)}`].filter(Boolean).join('\n'), accessorFn: p => [p.nome, empresaDe(p)].filter(Boolean).join(' · '), cell: ({ row }) => (
       <div className="collection-identity">
         <Avatar name={row.original.nome} />
         <span className="collection-cell-stack">
           <strong>{row.original.nome}</strong>
           {empresaDe(row.original) && <span className="collection-contact"><Buildings size={14} />{empresaDe(row.original)}</span>}
-          <small>{PAPEIS[row.original.papel] || 'Proprietário'} · {TIPOS[row.original.tipoPessoa] || row.original.tipoPessoa}{row.original.marca ? ` · ${row.original.marca}` : ''}</small>
+          <small>{TIPOS[row.original.tipoPessoa] || row.original.tipoPessoa}{row.original.marca ? ` · ${row.original.marca}` : ''}</small>
         </span>
       </div>
     ) },
-    { id: 'documento', header: 'CPF/CNPJ', accessorFn: formatar, cell: ({ getValue }) => getValue() ? <span className="collection-contact"><IdentificationCard size={16} />{getValue()}</span> : <span className="muted">—</span> },
-    { id: 'contato', header: 'Contato', accessorFn: p => `${p.telefone || ''} ${p.email || ''}`, cell: ({ row }) => (
+    { id: 'papel', header: 'Papel', accessorFn: papelDe, exportPdfStyle: estiloPapel, cell: ({ row }) => <span className={`collection-tag ${row.original.papel === 'operador' ? 'is-gold' : ''}`}>{papelDe(row.original)}</span> },
+    { id: 'documento', header: 'CPF/CNPJ', exportPdfHide: true, accessorFn: formatar, cell: ({ getValue }) => getValue() ? <span className="collection-contact"><IdentificationCard size={16} />{getValue()}</span> : <span className="muted">—</span> },
+    { id: 'contato', header: 'Contato', exportPdf: p => `${p.email || '—'}\n${p.telefone || '—'}`, exportValue: p => `E-mail: ${p.email || '—'} | Telefone: ${p.telefone || '—'}`, accessorFn: p => `${p.telefone || ''} ${p.email || ''}`, cell: ({ row }) => (
       <span className="collection-cell-stack">
         {row.original.telefone ? <span className="collection-contact"><Phone size={16} />{row.original.telefone}</span> : null}
         {row.original.email ? <span className="collection-contact"><EnvelopeSimple size={16} />{row.original.email}</span> : null}
         {!row.original.telefone && !row.original.email ? <span className="muted">Sem contato</span> : null}
       </span>
     ) },
-    { id: 'cidade', header: 'Cidade', accessorFn: p => `${p.cidade || ''} ${p.uf || ''}`, cell: ({ row }) => row.original.cidade ? <span className="collection-cell-stack"><span>{row.original.cidade}</span><small>{row.original.uf || ''}</small></span> : '—' },
+    { id: 'cidade', header: 'Cidade', exportValue: p => cidadeUf(p) || '—', accessorFn: p => `${p.cidade || ''} ${p.uf || ''}`, cell: ({ row }) => cidadeUf(row.original) || '—' },
     { id: 'imoveis', header: 'Imóveis', accessorFn: p => (p._count?.imoveis || 0) + (p._count?.imoveisOperados || 0), cell: ({ getValue }) => <span className="collection-nowrap">{getValue()}</span> },
     { accessorKey: 'status', header: 'Status', exportValue: item => item.status === 'ativo' ? 'Ativo' : 'Inativo', cell: ({ getValue }) => <StatusBadge status={getValue()} label={getValue() === 'ativo' ? 'Ativo' : 'Inativo'} /> },
     { id: 'acoes', header: '', enableSorting: false, enableHiding: false, cell: ({ row }) => (
@@ -121,7 +126,7 @@ export default function Proprietarios() {
       </div>
       <DataTable
         columns={columns} data={filtered} loading={loading} error={error}
-        searchPlaceholder="Buscar nome, empresa, CPF/CNPJ ou cidade..." exportName="proprietarios.csv"
+        searchPlaceholder="Buscar nome, empresa, CPF/CNPJ ou cidade..." exportName="proprietarios_e_operadores.csv" exportLineHeight={1.45}
         emptyAction={<button className="btn btn-primary btn-sm" onClick={openCreate}><Plus size={16} /> Novo cadastro</button>} emptyTitle="Nenhum proprietário encontrado" emptyDescription="Cadastre PF ou PJ donos dos imóveis."
         toolbar={<>
           <Selecao aria-label="Filtrar papel" value={papel} onChange={e => setPapel(e.target.value)}><option value="">Todos os papéis</option><option value="proprietario">Proprietários</option><option value="operador">Operadores</option></Selecao>

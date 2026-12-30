@@ -19,7 +19,7 @@ module.exports = (prisma) => {
       const pdf = await gerarPdf(`http://127.0.0.1:${req.socket.localPort}/inteligencia/${id}${token}`, {
         timeout: 45000, headers: req.headers.authorization ? { Authorization: req.headers.authorization } : undefined,
       });
-      const nome = `Inteligencia-${String(analise.imovel?.codigo || id).replace(/[^\w.-]+/g, '-')}.pdf`;
+      const nome = `Flash-de-Mercado-${String(analise.imovel?.codigo || id).replace(/[^\w.-]+/g, '-')}.pdf`;
       res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${nome}"`, 'Cache-Control': 'private, no-store' }).send(pdf);
     } catch (e) {
       console.error('PDF da inteligência falhou:', e.message);

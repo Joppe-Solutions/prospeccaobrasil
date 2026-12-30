@@ -60,14 +60,17 @@ test('parceiros: consultor (CPF), advogado (OAB), corretor (CRECI-PF), imobiliá
   const modal = page.locator('.modal');
   const tipo = modal.getByLabel('Qualificação');
 
-  // consultor: CPF obrigatório, sem CRECI/OAB nem escolha de pessoa
+  // consultor: CPF opcional, sem CRECI/OAB nem escolha de pessoa
   await expect(tipo).toHaveValue('consultor');
   await expect(modal.getByLabel(/^CPF/)).toBeVisible();
   await expect(modal.getByLabel(/CRECI|Número da OAB/)).toHaveCount(0);
   await expect(modal.getByLabel('Pessoa', { exact: true })).toHaveCount(0);
-  await modal.getByLabel(/Nome completo/).fill('Ana Consultora');
+  // CPF opcional: o cadastro conclui com o campo vazio
+  await modal.getByLabel(/Nome completo/).fill('Ana Sem CPF');
   await modal.getByRole('button', { name: /Cadastrar/ }).click();
-  await expect(modal).toContainText('Informe o CPF do executivo comercial');
+  await expect(page.locator('#main-content')).toContainText('Ana Sem CPF');
+  await page.getByRole('button', { name: /Novo executivo comercial/ }).click();
+  await modal.getByLabel(/Nome completo/).fill('Ana Consultora');
   await modal.getByLabel(/^CPF/).pressSequentially('11144477735');
   await modal.getByRole('button', { name: /Cadastrar/ }).click();
   const main = page.locator('#main-content');

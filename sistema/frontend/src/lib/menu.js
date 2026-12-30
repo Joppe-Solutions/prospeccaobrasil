@@ -12,7 +12,7 @@ export const MENU = [
   ] },
   { tipo: 'grupo', rotulo: 'Conhecimento', icone: 'fa-book', subitens: [
     { rotulo: 'Glossário de Varejo', caminho: '/glossario', icone: 'fa-book-open' },
-    { rotulo: 'Inteligência de Mercado', caminho: '/inteligencia', icone: 'fa-chart-column' },
+    { rotulo: 'Flash de Mercado', caminho: '/inteligencia', icone: 'fa-chart-column' },
     { rotulo: 'Benchmark', caminho: '/benchmark', icone: 'fa-chart-bar' },
     { rotulo: 'Modelos de contratos', caminho: '/modelos-contratos', icone: 'fa-file-lines' },
   ] },

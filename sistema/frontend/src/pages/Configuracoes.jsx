@@ -9,7 +9,7 @@ const PARAMS = [
   { group: 'Financeiro', icon: CurrencyDollar, items: ['Categorias: aluguel, comissão, repasse, imposto, condomínio, IPTU, taxa, deslocamento, documentação, anúncio, planta', 'Status: previsto, pago, estornado', 'Comissão líquida = receita bruta − despesas − impostos − repasses'] },
   { group: 'Relacionamentos comerciais', icon: Handshake, items: ['Modalidades: expansão de redes, locação direta, passagem de ponto, ativos à venda', 'Etapas: apresentado, visita, proposta, negociação, fechado, perdido'] },
   { group: 'Clientes', icon: Storefront, items: ['Premissas do cliente: faixa de área e bairros de interesse', 'O detalhe do imóvel indica os clientes compatíveis e registra a apresentação como ação da operação'] },
-  { group: 'Conhecimento', icon: ChartBar, items: ['Glossário com busca, categorias e cadastro de novos termos', 'Benchmark de locação parametrizável por administradores na Inteligência de Mercado Imobiliário'] },
+  { group: 'Conhecimento', icon: ChartBar, items: ['Glossário com busca, categorias e cadastro de novos termos', 'Benchmark de locação parametrizável por administradores no Flash de Mercado'] },
   { group: 'Acesso', icon: Lock, items: ['Perfis: administrador e equipe comercial', 'Financeiro e usuários restritos a administradores', 'Documentos internos exigem sessão ativa'] },
 ];
 

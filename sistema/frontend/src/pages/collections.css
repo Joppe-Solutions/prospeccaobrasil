@@ -94,3 +94,4 @@
   .lead-atividade { grid-template-columns: minmax(0, 1fr); }
   .lead-atividade .btn { justify-self: end; }
 }
+.collection-tag.is-gold { background: #f8efd9; color: #8d6618; }

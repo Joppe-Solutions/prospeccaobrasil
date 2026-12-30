@@ -82,14 +82,14 @@ export default function Parceiros() {
         </span>
       </div>
     ) },
-    { id: 'contato', header: 'Contato', accessorFn: p => `${p.telefone || ''} ${p.email || ''}`, cell: ({ row }) => (
+    { id: 'contato', header: 'Contato', exportPdf: p => `${p.email || '—'}\n${p.telefone || '—'}`, exportValue: p => `E-mail: ${p.email || '—'} | Telefone: ${p.telefone || '—'}`, accessorFn: p => `${p.telefone || ''} ${p.email || ''}`, cell: ({ row }) => (
       <span className="collection-cell-stack">
         {row.original.telefone ? <span className="collection-contact"><Phone size={16} />{row.original.telefone}</span> : null}
         {row.original.email ? <span className="collection-contact"><EnvelopeSimple size={16} />{row.original.email}</span> : null}
         {!row.original.telefone && !row.original.email ? <span className="muted">Sem contato</span> : null}
       </span>
     ) },
-    { id: 'cidade', header: 'Cidade', accessorFn: p => `${p.cidade || ''} ${p.uf || ''}`, cell: ({ row }) => row.original.cidade ? <span className="collection-cell-stack"><span>{row.original.cidade}</span><small>{row.original.uf || ''}</small></span> : '—' },
+    { id: 'cidade', header: 'Cidade', exportValue: p => [p.cidade, p.uf].filter(Boolean).join(', ') || '—', accessorFn: p => `${p.cidade || ''} ${p.uf || ''}`, cell: ({ row }) => [row.original.cidade, row.original.uf].filter(Boolean).join(', ') || '—' },
     { id: 'imoveis', header: 'Imóveis', accessorFn: p => p._count?.imoveis || 0, cell: ({ getValue }) => <span className="collection-nowrap">{getValue()}</span> },
     { accessorKey: 'status', header: 'Status', exportValue: item => item.status === 'ativo' ? 'Ativo' : 'Inativo', cell: ({ getValue }) => <StatusBadge status={getValue()} label={getValue() === 'ativo' ? 'Ativo' : 'Inativo'} /> },
     { id: 'acoes', header: '', enableSorting: false, enableHiding: false, cell: ({ row }) => (
@@ -121,7 +121,7 @@ export default function Parceiros() {
       </div>
       <DataTable
         columns={columns} data={filtered} loading={loading} error={error}
-        searchPlaceholder="Buscar executivo comercial, telefone ou cidade..." exportName="executivos-comerciais.csv"
+        searchPlaceholder="Buscar executivo comercial, telefone ou cidade..." exportName="executivos-comerciais.csv" exportLineHeight={1.45}
         emptyAction={<button className="btn btn-primary btn-sm" onClick={openCreate}><Plus size={16} /> Novo executivo comercial</button>} emptyTitle="Nenhum executivo comercial encontrado" emptyDescription="Cadastre executivos comerciais, advogados, corretores, imobiliárias e indicadores."
         toolbar={<>
           <Selecao aria-label="Filtrar tipo" value={tipo} onChange={e => setTipo(e.target.value)}><option value="">Todos os tipos</option>{Object.entries(TIPOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Selecao>
@@ -134,7 +134,7 @@ export default function Parceiros() {
 
     {modal && <Modal
       title={modal.type === 'create' ? 'Novo executivo comercial' : 'Editar executivo comercial'}
-      description="Executivo comercial (CPF), advogado (OAB), corretor (CRECI-PF), imobiliária (CRECI-PJ) ou indicador."
+      description="Executivo comercial (CPF opcional), advogado (OAB), corretor (CRECI-PF), imobiliária (CRECI-PJ) ou indicador."
       onClose={() => !busy && setModal(null)}
       footer={<><button className="btn btn-ghost" disabled={busy} onClick={() => setModal(null)}>Cancelar</button><button className="btn btn-primary" type="submit" form="parc-form" disabled={busy}>{busy ? 'Salvando...' : modal.type === 'create' ? 'Cadastrar' : 'Salvar alterações'}<ArrowRight size={17} /></button></>}
     >

@@ -2,6 +2,7 @@
 // OpenStreetMap (Overpass API). É mapeamento colaborativo: as contagens são um piso, não um censo.
 const fs = require('fs');
 const path = require('path');
+const { ehConcorrente } = require('../lib/segmentos');
 
 // Os servidores públicos do Overpass oscilam (504/500 em horários de pico). Por isso:
 // vários servidores e o resultado fica em disco — um entorno já consultado
@@ -152,24 +153,56 @@ function resumir(elementos, geo, imovel) {
 // Consultas em andamento por ponto: a pré-carga e o relatório aberto logo depois esperam a mesma consulta
 const emAndamento = new Map();
 
-async function entorno(geo, imovel) {
-  // Nos testes automatizados não há chamada externa
-  if (!geo || process.env.NODE_ENV === 'test') return null;
+// Elementos do OpenStreetMap em 1 km do ponto (cache em disco). `validade` (ms) é a idade máxima aceita do cache;
+// passada dela, consulta de novo e, se o serviço falhar, devolve o que estava guardado.
+async function carregar(geo, { validade = TTL } = {}) {
   const arquivo = path.join(CACHE_DIR, `${geo.lat.toFixed(4)}_${geo.lon.toFixed(4)}.json`);
   const salvo = lerCache(arquivo);
-  if (salvo && Date.now() - salvo.t < TTL) return { ...resumir(salvo.elementos, geo, imovel), consultadoEm: salvo.t };
+  if (salvo && Date.now() - salvo.t < validade) return salvo;
   try {
     const chave = arquivo;
     if (!emAndamento.has(chave)) emAndamento.set(chave, consultar(geo).finally(() => emAndamento.delete(chave)));
     const elementos = await emAndamento.get(chave);
     const t = Date.now();
     try { fs.mkdirSync(CACHE_DIR, { recursive: true }); fs.writeFileSync(arquivo, JSON.stringify({ t, elementos })); } catch (e) { console.error('Cache de entorno:', e.message); }
-    return { ...resumir(elementos, geo, imovel), consultadoEm: t };
+    return { t, elementos };
   } catch (e) {
     console.error('Entorno (OSM) indisponível:', e.message);
     // Serviço fora do ar: vale a última consulta guardada, mesmo antiga
-    return salvo ? { ...resumir(salvo.elementos, geo, imovel), consultadoEm: salvo.t } : null;
+    return salvo;
   }
 }
 
-module.exports = { entorno, resumir, FONTE: 'OpenStreetMap (Overpass API) — mapeamento colaborativo' };
+async function entorno(geo, imovel) {
+  // Nos testes automatizados não há chamada externa
+  if (!geo || process.env.NODE_ENV === 'test') return null;
+  const dados = await carregar(geo);
+  return dados ? { ...resumir(dados.elementos, geo, imovel), consultadoEm: dados.t } : null;
+}
+
+// Concorrentes de um segmento (lib/segmentos.js) em 1 km, do mais próximo ao mais distante.
+// O mesmo estabelecimento costuma aparecer como ponto e como prédio: conta uma vez por nome a até 30 m.
+function listarConcorrentes(elementos, geo, segmento) {
+  const itens = [];
+  for (const e of elementos) {
+    const t = e.tags || {};
+    const pos = e.lat != null ? { lat: e.lat, lon: e.lon } : e.center;
+    if (!pos || !ehConcorrente(segmento, t)) continue;
+    const dist = distancia(geo, pos);
+    if (dist > RAIO) continue;
+    const nome = t.name ? String(t.name).trim() : null;
+    if (nome && itens.some((x) => x.nome && norm(x.nome) === norm(nome) && distancia(x.pos, pos) <= 30)) continue;
+    itens.push({ nome, dist, pos });
+  }
+  itens.sort((a, b) => a.dist - b.dist);
+  return { total: itens.length, itens: itens.slice(0, 30).map((x) => ({ nome: x.nome, dist: Math.max(10, Math.round(x.dist / 10) * 10) })) };
+}
+
+/** Fotografia dos concorrentes do segmento em 1 km, ou null se não há coordenadas ou o serviço não respondeu. */
+async function concorrentes(geo, segmento, opcoes) {
+  if (!geo || process.env.NODE_ENV === 'test') return null;
+  const dados = await carregar(geo, opcoes);
+  return dados ? { ...listarConcorrentes(dados.elementos, geo, segmento), consultadoEm: dados.t } : null;
+}
+
+module.exports = { entorno, resumir, concorrentes, listarConcorrentes, FONTE: 'OpenStreetMap (Overpass API) — mapeamento colaborativo' };

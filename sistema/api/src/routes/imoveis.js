@@ -1,4 +1,6 @@
-const { grupo, filtroGrupo, chave } = require('../lib/ativos');
+const { grupo, filtroGrupo, chave, apresentacao } = require('../lib/ativos');
+const { SEGMENTOS, porChave, codigoSegmento } = require('../lib/segmentos');
+const { concorrentes: consultarConcorrentes } = require('../services/entorno');
 const express = require('express');
 const mapas = require('../services/mapas');
 const path = require('path');
@@ -45,7 +47,7 @@ const ENUMS = {
 const URL_FIELDS = new Set(['googleMapsUrl', 'googleDriveUrl']);
 const semAcento = (v) => String(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const OBRIGATORIOS = ['endereco', 'cidade'];
-const DOC_TIPOS = ['planta', 'dwg', 'inteligencia', 'pre_analise', 'rgi', 'avcb', 'convencao', 'regimento', 'iptu_doc', 'doc_locatario', 'outro'];
+const DOC_TIPOS = ['planta', 'dwg', 'inteligencia', 'pre_analise', 'rgi', 'habite_se', 'avcb', 'convencao', 'regimento', 'iptu_doc', 'doc_locatario', 'outro'];
 
 module.exports = (prisma, tipoAtivo) => {
   const r = express.Router();
@@ -144,7 +146,7 @@ module.exports = (prisma, tipoAtivo) => {
         return { nome, area, ordem };
       });
   };
-  // Mantém as colunas antigas (usadas pela inteligência de mercado) coerentes com a composição
+  // Mantém as colunas antigas (usadas pelo Flash de Mercado) coerentes com a composição
   const legadoDasAreas = (areas) => {
     const soma = (re) => areas.filter((a) => re.test(semAcento(a.nome))).reduce((n, a) => n + a.area, 0) || null;
     return { pisoAreaVenda: soma(/venda/), jirau: soma(/jirau/), mezanino: soma(/mezanino/) };
@@ -162,6 +164,29 @@ module.exports = (prisma, tipoAtivo) => {
     return { ...d, googleMapsUrl: consulta ? MAPS_AUTO + encodeURIComponent(consulta) : null };
   };
   const AREAS = { areas: { orderBy: { ordem: 'asc' } } };
+
+  // Apresentações por segmento: o que a tela precisa (código com sufixo, link público e total de concorrentes)
+  const resumoSegmento = (imovel, a) => {
+    const seg = porChave(a.segmento);
+    let foto = null;
+    try { foto = a.concorrentes ? JSON.parse(a.concorrentes) : null; } catch { foto = null; }
+    return {
+      id: a.id, segmento: a.segmento, nome: seg?.nome || a.segmento, sufixo: seg?.sufixo || '', ordem: seg ? SEGMENTOS.indexOf(seg) : 999,
+      codigo: seg ? codigoSegmento(imovel, seg) : imovel.codigo,
+      url: seg ? `${apresentacao(imovel)}/segmento/${seg.sufixo}` : apresentacao(imovel),
+      concorrentes: foto ? { total: foto.total, consultadoEm: foto.consultadoEm } : null,
+      geradoEm: a.geradoEm,
+    };
+  };
+  // Fotografia dos concorrentes em 1 km. A consulta ao OpenStreetMap pode demorar: passado 1 min, a apresentação
+  // sai sem a seção (a consulta segue e fica em cache; "Regenerar" a inclui depois).
+  const fotografarConcorrentes = async (imovel, seg, opcoes) => {
+    const espera = new Promise((resolve) => setTimeout(resolve, 60000, null));
+    const consulta = (async () => consultarConcorrentes(await mapas.geocode(imovel), seg, opcoes))().catch(() => null);
+    const foto = await Promise.race([consulta, espera]);
+    return foto ? JSON.stringify(foto) : null;
+  };
+  const segmentoOu400 = (chaveSegmento) => porChave(chaveSegmento) || fail('Segmento inválido');
 
   const imovelOu404 = async (id) => (await prisma.imovel.findUnique({ where: { id }, select: { id: true } })) || fail('Imóvel não encontrado', 404);
 
@@ -223,6 +248,7 @@ module.exports = (prisma, tipoAtivo) => {
         ...AREAS,
         documentos: { orderBy: [{ ordem: 'asc' }, { id: 'asc' }] },
         analises: { orderBy: { criadoEm: 'desc' }, take: 5 },
+        apresentacoesSegmento: true,
         oportunidades: { include: { empresa: true }, orderBy: { criadoEm: 'desc' } },
         // despesas são financeiras: só admin recebe no payload
         ...(req.user.role === 'admin' ? { despesas: { orderBy: { criadoEm: 'desc' } } } : {}),
@@ -232,6 +258,7 @@ module.exports = (prisma, tipoAtivo) => {
       },
     });
     if (!i) return res.status(404).json({ error: 'Não encontrado' });
+    i.apresentacoesSegmento = i.apresentacoesSegmento.map((a) => resumoSegmento(i, a)).sort((a, b) => a.ordem - b.ordem);
     res.json(i);
   }));
 
@@ -346,10 +373,12 @@ module.exports = (prisma, tipoAtivo) => {
   r.delete('/:codigo', requireRole('admin'), asyncHandler(async (req, res) => {
     const id = req.ativoId;
     const oportunidades = await prisma.oportunidade.count({ where: { imovelId: id } });
-    if (oportunidades > 0) {
+    const negocios = await prisma.negocio.count({ where: { imovelId: id } });
+    if (oportunidades > 0 || negocios > 0) {
       const { status } = await prisma.imovel.findUnique({ where: { id }, select: { status: true } }) || {};
       const vinculos = [
         oportunidades && `${oportunidades} ${oportunidades > 1 ? 'ações da operação' : 'ação da operação'}`,
+        negocios && `${negocios} ${negocios > 1 ? 'negócios' : 'negócio'}`,
       ].filter(Boolean).join(' e ');
       return res.status(409).json({
         error: `Este imóvel não pode ser excluído porque tem ${vinculos} no histórico. ${status === 'inativo'
@@ -362,6 +391,17 @@ module.exports = (prisma, tipoAtivo) => {
       include: { fotos: { select: { arquivo: true } }, documentos: { select: { arquivo: true } } },
     });
     await prisma.imovel.delete({ where: { id } });
+    // O registro sai do banco, então o código fica livre para um novo cadastro (digitado no campo "Código").
+    // Se era o último da numeração automática, a sequência recua para o maior código restante e ele volta a ser sugerido.
+    const numero = /^PB-(\d+)$/.exec(arquivos?.codigo || '');
+    if (numero) {
+      const restantes = await prisma.imovel.findMany({ select: { codigo: true } });
+      const maior = restantes.reduce((m, c) => {
+        const mm = /^PB-(\d+)$/.exec(c.codigo || '');
+        return mm && +mm[1] < 2147483647 ? Math.max(m, +mm[1]) : m;
+      }, 0);
+      await prisma.sequencia.updateMany({ where: { nome: 'imovel', valor: +numero[1] }, data: { valor: maior } });
+    }
     // Arquivos removidos só depois de confirmada a exclusão no banco
     for (const f of [...(arquivos?.fotos || []), ...(arquivos?.documentos || [])]) {
       if (f.arquivo) { try { fs.unlinkSync(path.join(uploadDir, f.arquivo)); } catch {} }
@@ -530,7 +570,40 @@ module.exports = (prisma, tipoAtivo) => {
     return res.status(409).json({ error: 'Lançamentos financeiros não são excluídos. Use o estorno para reverter.' });
   }));
 
-  // Inteligência de mercado
+  // Apresentações por segmento: uma por segmento em cada imóvel. Nada aqui altera o imóvel nem a apresentação principal.
+  r.post('/:codigo/apresentacoes-segmento', asyncHandler(async (req, res) => {
+    const seg = segmentoOu400(req.body?.segmento);
+    const imovel = await prisma.imovel.findUnique({ where: { id: req.ativoId } });
+    if (!imovel) return res.status(404).json({ error: 'Imóvel não encontrado' });
+    const existe = await prisma.apresentacaoSegmento.findUnique({ where: { imovelId_segmento: { imovelId: imovel.id, segmento: seg.chave } } });
+    if (existe) return res.status(409).json({ error: `Este imóvel já tem a apresentação de ${seg.nome} (${codigoSegmento(imovel, seg)}). Use "Regenerar" para atualizá-la.` });
+    const concorrentes = await fotografarConcorrentes(imovel, seg);
+    try {
+      res.json(resumoSegmento(imovel, await prisma.apresentacaoSegmento.create({ data: { imovelId: imovel.id, segmento: seg.chave, concorrentes } })));
+    } catch (e) {
+      if (e.code === 'P2002') return res.status(409).json({ error: `Este imóvel já tem a apresentação de ${seg.nome}.` });
+      throw e;
+    }
+  }));
+
+  // Regenerar: consulta de novo os concorrentes e substitui a versão anterior; o código não muda
+  r.post('/:codigo/apresentacoes-segmento/:segmento/regenerar', asyncHandler(async (req, res) => {
+    const seg = segmentoOu400(req.params.segmento);
+    const imovel = await prisma.imovel.findUnique({ where: { id: req.ativoId } });
+    const where = { imovelId_segmento: { imovelId: req.ativoId, segmento: seg.chave } };
+    if (!imovel || !(await prisma.apresentacaoSegmento.findUnique({ where }))) return res.status(404).json({ error: 'Apresentação não encontrada' });
+    const concorrentes = await fotografarConcorrentes(imovel, seg, { validade: 24 * 60 * 60 * 1000 });
+    res.json(resumoSegmento(imovel, await prisma.apresentacaoSegmento.update({ where, data: { concorrentes, geradoEm: new Date() } })));
+  }));
+
+  r.delete('/:codigo/apresentacoes-segmento/:segmento', asyncHandler(async (req, res) => {
+    const seg = segmentoOu400(req.params.segmento);
+    const { count } = await prisma.apresentacaoSegmento.deleteMany({ where: { imovelId: req.ativoId, segmento: seg.chave } });
+    if (!count) return res.status(404).json({ error: 'Apresentação não encontrada' });
+    res.json({ ok: true });
+  }));
+
+  // Flash de Mercado (análise de inteligência)
   r.post('/:codigo/analise', asyncHandler(async (req, res) => {
     const i = await prisma.imovel.findUnique({ where: { id: req.ativoId } });
     if (!i) return res.status(404).json({ error: 'Não encontrado' });
