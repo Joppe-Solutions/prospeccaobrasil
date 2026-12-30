@@ -13,8 +13,11 @@ export function comissao(r) {
   if (r.metodo === 'alugueis') return Math.round(cents(r.base) * cents(r.fator) / 100);
   return proporcao(cents(r.base), r.fator);
 }
+// Quem arca com cada despesa. Só os impostos reduzem o repasse do executivo (conforme "Quem paga");
+// as demais despesas (planta, cartório, traslado...) são sempre da empresa e não entram no repasse.
 export function custo(d, n) {
   const valor = cents(d.valor);
+  if (d.categoria !== 'impostos') return { empresa: valor, executivo: 0 };
   const empresa = d.pagador === 'empresa' ? valor : d.pagador === 'executivo' ? 0 : valor - proporcao(valor, n.percentual);
   return { empresa, executivo: valor - empresa };
 }

@@ -498,13 +498,16 @@ model GlossarioTermo {
 }
 model BenchmarkLocacao {
   id Int @id @default(autoincrement())
+  ordem Int @default(0) // ordem do levantamento (prime, calçadões e centros, demais)
+  grupo String @default("demais") // prime | calcadoes | demais
   local String @unique
   municipio String
   corredor String
-  valorM2 Decimal @map("valor_m2")
-  minimoM2 Decimal @map("minimo_m2")
-  maximoM2 Decimal @map("maximo_m2")
-  classe String
+  valorM2 Decimal? @map("valor_m2") // null = local ainda "a levantar"
+  minimoM2 Decimal? @map("minimo_m2")
+  maximoM2 Decimal? @map("maximo_m2")
+  classe String?
+  situacao String @default("")
   fonte String
   @@map("benchmarks_locacao")
 }

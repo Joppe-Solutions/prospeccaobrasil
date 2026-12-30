@@ -131,7 +131,9 @@ test('rateio do Luiz com cadista exclusivo e imposto dividido', async ({ page })
   await d.getByRole('button',{name:'Lançar imposto'}).click();
   await d.getByRole('button',{name:'+ Despesa',exact:true}).click();
   const desp = d.locator('.neg-linha').last();
-  await desp.getByLabel('Quem paga').selectOption('empresa',{force:true});
+  // despesa que não é imposto é sempre da empresa: sem escolha de pagador e sem efeito no repasse
+  await expect(desp.getByLabel('Quem paga')).toHaveCount(0);
+  await expect(desp).toContainText('não reduz o repasse');
   await desp.getByLabel('Valor (R$)').fill('600');
   const resumo=d.locator('.neg-resultado');
   await expect(resumo).toContainText('11.200,00');

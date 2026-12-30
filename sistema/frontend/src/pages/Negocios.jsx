@@ -35,7 +35,7 @@ function Ficha({ n, set, dados }) {
   const nome = opcoes(dados.parceiros)[n.parceiroId] || 'Executivo';
   const temImposto = n.despesas.some(d => d.categoria === 'impostos');
   const incluirDespesa = (automatico = false) => mudar({ despesas: [...n.despesas, {
-    categoria: automatico ? 'impostos' : 'planta', pagador: n.parceiroId ? 'rateio' : 'empresa',
+    categoria: automatico ? 'impostos' : 'planta', pagador: automatico && n.parceiroId ? 'rateio' : 'empresa',
     data: hoje(), status: 'pendente', automatico, valor: automatico ? calculado / 100 : '',
   }] });
   const original = dados.negocios.find(x => x.id === n.id);
@@ -55,9 +55,9 @@ function Ficha({ n, set, dados }) {
         {campo(linha.metodo === 'fixo' ? 'Valor fixo' : bases[n.tipo] + ' (R$)', 'base', 'dinheiro')}
         {linha.metodo !== 'fixo' && campo(linha.metodo === 'alugueis' ? 'Nº de aluguéis' : 'Comissão (%)', 'fator', 'decimal')}
       </> : <>
-        <Campo nome="Categoria" disabled={travado} options={categorias} value={linha.categoria} onChange={categoria => editar({ categoria, automatico: false })} />
+        <Campo nome="Categoria" disabled={travado} options={categorias} value={linha.categoria} onChange={categoria => editar({ categoria, automatico: false, ...(categoria !== 'impostos' ? { pagador: 'empresa' } : {}) })} />
         <Campo disabled={travado} nome="Valor (R$)" tipo="dinheiro" value={linha.automatico ? calculado / 100 : linha.valor} onChange={valor => editar({ valor, automatico: false })} />
-        {campo('Quem paga', 'pagador', null, n.parceiroId ? pagadores : { empresa: 'Empresa' })}
+        {linha.categoria === 'impostos' ? campo('Quem paga', 'pagador', null, n.parceiroId ? pagadores : { empresa: 'Empresa' }) : <p className="neg-nota">Despesa da empresa: não reduz o repasse ao executivo.</p>}
         {linha.categoria === 'impostos' && !travado && <button type="button" className="btn btn-outline" onClick={() => editar({ automatico: true })}>{linha.automatico ? 'Imposto automático' : 'Recalcular imposto'}</button>}
       </>}
       {campo(rec ? 'Vencimento' : 'Data', 'data', 'date')}

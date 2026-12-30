@@ -20,6 +20,11 @@ export function useFonteExportacao(id, fonte) {
   useEffect(() => id && registrar ? registrar(id, () => ref.current) : undefined, [id, registrar]);
 }
 const texto = v => v == null ? '' : typeof v === 'object' ? '' : String(v);
+// Número calculado (soma, R$/m² × área) chega com resíduo de ponto flutuante (77227.12999999999): arredonda em 2 casas.
+const arredondar = v => typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : v;
+// No PDF e no CSV o número sai com vírgula decimal, sem separador de milhar (um ano ou código não vira "2.026");
+// colunas de dinheiro definem o próprio texto do PDF com `exportPdf`.
+const numeroBr = v => typeof v === 'number' && Number.isFinite(v) ? v.toLocaleString('pt-BR', { maximumFractionDigits: 2, useGrouping: false }) : v;
 const seguroCsv = v => { const s = texto(v); const protegido = typeof v === 'string' && /^[\t\r\n ]*[=+\-@]/.test(s) ? `'${s}` : s; return `"${protegido.replace(/"/g, '""')}"`; };
 const baixar = (blob, nome) => { const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = nome; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
 const tituloFonte = id => ({ 'lancamentos': 'Lançamentos', 'resultado-por-imovel': 'Resultado por imóvel', 'financeiro': 'Despesas por imóvel', 'benchmark-rj': 'Referências de benchmark', 'dashboard-imoveis': 'Últimos imóveis', 'modelos-contrato': 'Modelos de contratos', 'executivos-comerciais': 'Executivos comerciais' }[id] || id.replace(/-/g, ' '));
@@ -30,7 +35,7 @@ async function exportar(formato, titulo, fonte) {
   // Coluna marcada como só de planilha (ex.: CPF/CNPJ, que no PDF vai sob o nome) não entra no PDF
   const colunasPlanilha = fonte.colunas;
   const colunas = formato === 'pdf' ? colunasPlanilha.filter(c => !c.foraDoPdf) : colunasPlanilha;
-  const valores = linhas.map(item => colunas.map(c => { try { return formato === 'pdf' && c.pdf ? c.pdf(item) : c.valor(item); } catch { return ''; } }));
+  const valores = linhas.map(item => colunas.map(c => { try { const v = arredondar(formato === 'pdf' && c.pdf ? c.pdf(item) : c.valor(item)); return formato === 'xlsx' ? v : numeroBr(v); } catch { return ''; } }));
   if (formato === 'csv') {
     const csv = '\uFEFF' + [colunas.map(c => seguroCsv(c.titulo)).join(';'), ...valores.map(row => row.map(seguroCsv).join(';'))].join('\r\n');
     baixar(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `${nomeArquivo}.csv`); return;

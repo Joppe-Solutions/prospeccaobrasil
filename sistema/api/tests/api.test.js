@@ -678,7 +678,15 @@ test('glossário e benchmark: conteúdo dos PDFs, edição persistente e valida�
   assert.equal((await req('POST','/api/glossario',{token,body:{termo:'bts',categoria:'Duplicado',significado:'Duplicado'}})).status,409);
   const term=await req('POST','/api/glossario',{token,body:{termo:'Test term',categoria:'Expansão',significado:'Um conceito novo',revisadoEm:'2026-10-05'}});assert.equal(term.status,200);
   assert.equal((await req('PUT',`/api/glossario/${term.body.id}`,{token,body:{exemplo:'Um exemplo de aplicação'}})).body.exemplo,'Um exemplo de aplicação');
-  const bench=await req('GET','/api/benchmarks',{token});assert.equal(bench.body.length,34);assert.equal(Number(bench.body.find(b=>b.local==='Leblon').valorM2),265.93);
+  const bench=await req('GET','/api/benchmarks',{token});assert.equal(bench.body.length,39);assert.equal(Number(bench.body.find(b=>b.local==='Leblon').valorM2),265.93);
+  // levantamento de 30/12/2026: ordem do documento (prime primeiro), situação por linha e locais ainda a levantar sem valor
+  assert.deepEqual(bench.body.slice(0,4).map(b=>[b.local,b.grupo]),[['Leblon','prime'],['Duque de Caxias','prime'],['Ipanema','prime'],['Itaguaí','calcadoes']]);
+  assert.deepEqual([3,18,18],['prime','calcadoes','demais'].map(g=>bench.body.filter(b=>b.grupo===g).length));
+  const campo=bench.body.find(b=>b.local==='Campo Grande');assert.deepEqual([Number(campo.valorM2),Number(campo.minimoM2),Number(campo.maximoM2),campo.situacao],[170,110,220,'Atualizado (ofertas)']);
+  const mage=bench.body.find(b=>b.local==='Magé');assert.deepEqual([mage.valorM2,mage.minimoM2,mage.classe,mage.situacao],[null,null,null,'A levantar']);
+  assert.equal(bench.body.filter(b=>b.valorM2===null).length,3);assert.equal(bench.body.some(b=>b.local==='Caxias'),false);
+  assert.equal((await req('PUT',`/api/benchmarks/${mage.id}`,{token,body:{valorM2:30}})).status,400);
+  assert.equal((await req('PUT',`/api/benchmarks/${mage.id}`,{token,body:{valorM2:30,minimoM2:20,maximoM2:40,classe:'C',situacao:'Novo (ofertas)'}})).body.situacao,'Novo (ofertas)');
   assert.equal((await req('PUT',`/api/benchmarks/${bench.body[0].id}`,{token,body:{minimoM2:1000}})).status,400);
   assert.equal((await req('PUT',`/api/benchmarks/${bench.body[0].id}`,{token,body:{fonte:'Revisão local de teste'}})).body.fonte,'Revisão local de teste');
 });
@@ -1537,8 +1545,9 @@ test('terreno, proposta, origem IA e financeiro por negócio', async () => {
   const salvo = await post(path, negocio);
   assert.equal(salvo.status, 200, JSON.stringify(salvo.body));
   const { resultado, custo, comissao } = await import('../src/lib/negocio.mjs');
-  assert.deepEqual(resultado(salvo.body), { receita: 200000, despesas: 10000, recebido: 200000, receber: 0, pagar: 20000, impostos: 20000, lucro: 170000, empresa: 113000, executivo: 57000 });
-  assert.deepEqual(custo(salvo.body.despesas[0], salvo.body), { empresa: 7000, executivo: 3000 });
+  assert.deepEqual(resultado(salvo.body), { receita: 200000, despesas: 10000, recebido: 200000, receber: 0, pagar: 20000, impostos: 20000, lucro: 170000, empresa: 110000, executivo: 60000 }); // despesa em rateio não reduz mais o repasse: só impostos
+  assert.deepEqual(custo(salvo.body.despesas[0], salvo.body), { empresa: 10000, executivo: 0 });
+  assert.deepEqual(custo({ categoria: 'impostos', pagador: 'rateio', valor: 100 }, salvo.body), { empresa: 7000, executivo: 3000 });
   assert.equal(comissao({ metodo: 'percentual', base: 1050, fator: 2.5 }), 2625);
   assert.equal(comissao({ metodo: 'fixo', base: 14.32 }), 1432);
   const put = body => req('PUT', '/api/' + path + '/' + salvo.body.id, { token, body });
@@ -1585,8 +1594,15 @@ test('Luiz: divisão do bruto, imposto sobre a empresa e custos por pagador', as
   assert.deepEqual(r.empresa, { receita:1250000, despesas:60000, impostos:70000, lucro:1120000 });
   assert.deepEqual(r.executivo, { receita:1250000, despesas:0, impostos:70000, lucro:1180000 });
   assert.equal(r.total.lucro,2300000);
-  n.despesas[1].pagador='executivo';
-  assert.equal(demonstrativo(n).executivo.lucro,1120000);
+  // repasse ao executivo: deduz só a parte dele nos impostos; despesas nunca reduzem o repasse, mesmo marcadas como rateio/executivo
+  for (const pagador of ['executivo','rateio']) { n.despesas[1].pagador=pagador; const d=demonstrativo(n);
+    assert.deepEqual(d.executivo, { receita:1250000, despesas:0, impostos:70000, lucro:1180000 });
+    assert.deepEqual(d.empresa, { receita:1250000, despesas:60000, impostos:70000, lucro:1120000 }); }
+  n.despesas[0].pagador='empresa';
+  assert.equal(demonstrativo(n).executivo.lucro,1250000);
+  // exemplo do Luiz: aluguel 20.000, imposto 2.000 (saldo 18.000), despesa de 500 por conta da empresa → repasse de 50% = 9.000; empresa fica com 8.500
+  const ex = demonstrativo({ percentual: 50, receitas: [{ metodo:'alugueis', base:20000, fator:1 }], despesas: [{categoria:'impostos', valor:2000, pagador:'rateio'}, {categoria:'outros', valor:500, pagador:'rateio'}] });
+  assert.deepEqual([ex.executivo.lucro, ex.empresa.lucro, ex.total.lucro], [900000, 850000, 1750000]);
   assert.equal(demonstrativo({...n,percentual:0,despesas:[]}).empresa.lucro,2500000);
 });
 

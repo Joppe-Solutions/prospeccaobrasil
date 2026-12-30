@@ -220,3 +220,9 @@
   numeração automática, a sequência recua para o maior código restante. Negócios vinculados também bloqueiam a exclusão (409).
 - Exportação em PDF das listas (`components/Exportacao.jsx`): opções por coluna `exportPdf` (texto próprio do PDF), `exportPdfHide` (só planilha)
   e `exportPdfStyle` (estilo da célula); `exportLineHeight` na tabela aumenta a entrelinha. Proprietários exporta como `proprietarios_e_operadores`.
+- Benchmark (30/12/2026): `benchmarks_locacao` foi recriada com o levantamento "benchmark-rj-atualizado" (39 locais): `grupo` (prime | calcadoes | demais),
+  `ordem` do documento, `situacao` por linha e valores opcionais (3 locais "A levantar"). Valores vêm de preços pedidos em anúncios, não de contratos.
+- Exportações: número calculado é arredondado em 2 casas e sai com vírgula decimal no PDF/CSV (sem milhar); dinheiro no PDF usa `exportPdf` da coluna.
+- Negócios: só impostos reduzem o repasse do executivo (conforme "Quem paga" do imposto); as demais despesas são sempre da empresa (`custo` em
+  `lib/negocio.mjs`), mesmo as antigas gravadas como rateio. Exemplo do cliente: aluguel 20.000, imposto 2.000, despesa 500 → repasse 9.000, empresa 8.500.
+- Landing: `landing/src/segments.js` traz os 32 segmentos da lista "Segmentos de varejo mais comuns" (sem a área típica, a pedido do cliente).

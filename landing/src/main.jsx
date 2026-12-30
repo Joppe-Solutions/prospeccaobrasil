@@ -283,7 +283,7 @@ function Metric({ target, suffix, label }) {
 }
 
 function HomePage() {
-  const [activeSegment, setActiveSegment] = useState(2);
+  const [activeSegment, setActiveSegment] = useState(() => Math.max(0, segments.findIndex(s => s.name === 'Farmácias e drogarias')));
   const selectedSegment = segments[activeSegment];
 
   useEffect(() => {

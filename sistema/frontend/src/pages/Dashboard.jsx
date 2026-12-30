@@ -17,7 +17,7 @@ export default function Dashboard() {
   useEffect(load, []);
   const columns = useMemo(() => [
     { id: 'imovel', header: 'Imóvel', accessorFn: i => `${i.codigo} ${i.endereco} ${i.bairro}`, cell: ({ row: { original: i } }) => <div className="property-cell"><span className="property-thumbnail">{i.fotos?.[0] ? <img src={`/uploads/${i.fotos[0].arquivo}`} alt="" /> : <Buildings size={23} weight="duotone" />}</span><div><Link to={caminhoAtivo(i)}>{endereco(i)}</Link><span>{i.codigo}<i />{i.bairro || i.cidade}</span></div></div> },
-    { id: 'valor', header: 'Valor', accessorFn: i => i.tipo === 'venda' ? Number(i.precoVenda) : [i.aluguel, i.condominio, i.iptu].reduce((a,b) => a + (Number(b) || 0), 0), cell: ({ getValue, row }) => <div className="value-cell"><strong>{fmtMoney(getValue())}</strong><span>{row.original.tipo === 'venda' ? 'Venda' : 'Custo mensal'}</span></div> },
+    { id: 'valor', header: 'Valor', exportPdf: i => fmtMoney(i.tipo === 'venda' ? Number(i.precoVenda) : [i.aluguel, i.condominio, i.iptu].reduce((a, b) => a + (Number(b) || 0), 0)), accessorFn: i => i.tipo === 'venda' ? Number(i.precoVenda) : [i.aluguel, i.condominio, i.iptu].reduce((a,b) => a + (Number(b) || 0), 0), cell: ({ getValue, row }) => <div className="value-cell"><strong>{fmtMoney(getValue())}</strong><span>{row.original.tipo === 'venda' ? 'Venda' : 'Custo mensal'}</span></div> },
     { accessorKey: 'status', header: 'Status', cell: ({ getValue }) => <StatusBadge status={getValue()} /> },
     { id: 'actions', header: '', enableHiding: false, cell: ({ row }) => <Link className="row-link" to={caminhoAtivo(row.original)} aria-label={`Abrir imóvel ${row.original.codigo}`}><ArrowUpRight size={18} /></Link> },
   ], []);
