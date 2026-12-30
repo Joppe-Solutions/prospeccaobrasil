@@ -86,7 +86,7 @@ function Ficha({ n, set, dados }) {
     {n.despesas.map((d,i) => lancamento(d,i,'despesas'))}
     <section className="neg-resultado"><h3>Resultado do negócio</h3>
       {temImposto && calculado !== resumo.total.impostos && <p role="status">Imposto lançado diferente do calculado. Confira o valor manual antes de salvar.</p>}
-      <p>A receita é dividida antes dos descontos. Cada despesa e imposto segue a opção “Quem paga”.</p>
+      <p>A receita é dividida antes dos descontos. Só os impostos reduzem o repasse, conforme “Quem paga”; as demais despesas são da empresa.</p>
       {['total', 'empresa', ...(n.parceiroId ? ['executivo'] : [])].map(parte => <section key={parte}>
         <h4>{parte === 'total' ? 'Negócio' : parte === 'empresa' ? 'Empresa' : 'Executivo comercial · ' + nome}</h4>
         {['receita','impostos','despesas','lucro'].map(k => <div key={k}><span>{k === 'receita' ? 'Receita bruta' : k === 'lucro' && parte === 'executivo' ? 'Repasse líquido' : valores[k]}</span><strong>{moeda(resumo[parte][k])}</strong></div>)}
